@@ -1,0 +1,854 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Search,
+  Plus,
+  LogOut,
+  MapPin,
+  RefreshCw,
+  X,
+  Info,
+  ChevronLeft,
+  ChevronRight,
+  PanelLeftOpen,
+  PanelLeftClose,
+} from 'lucide-react';
+import type {
+  AppUser,
+  AppUserInput,
+  AuthSession,
+  Client,
+  ClientInput,
+  DeliveryRoute,
+} from './types';
+import { restoreSession, signOut } from './services/authService';
+import {
+  createClientRecord,
+  deleteClientRecord,
+  getStorageMode,
+  listClients,
+  updateClientRecord,
+} from './services/clientService';
+import {
+  createUserRecord,
+  deleteUserRecord,
+  getRoleLabel,
+  listUsers,
+  updateUserRecord,
+} from './services/userService';
+import {
+  createRouteRecord,
+  deleteRouteRecord,
+  listRoutes,
+  updateRouteRecord,
+} from './services/routeService';
+import { MAX_ROUTE_STOPS, normalizeText } from './utils/maps';
+import { LoginScreen } from './components/LoginScreen';
+import { ClientCard } from './components/ClientCard';
+import { ClientFormModal } from './components/ClientFormModal';
+import { UsersTab } from './components/UsersTab';
+import { RouteBuilderBar } from './components/RouteBuilderBar';
+import { LeftSidebar, type AppTab } from './components/LeftSidebar';
+import { RoutesModal } from './components/RoutesModal';
+import { RoutesTab } from './components/RoutesTab';
+import { DriversTab } from './components/DriversTab';
+
+interface LightboxState {
+  photos: string[];
+  index: number;
+  clientName: string;
+}
+
+function uniqueSorted(values: string[]): string[] {
+  return Array.from(
+    new Set(values.map((v) => v.trim()).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
+export function App() {
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [activeTab, setActiveTab] = useState<AppTab>('clients');
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
+
+  const [clients, setClients] = useState<Client[]>([]);
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [routes, setRoutes] = useState<DeliveryRoute[]>([]);
+  const [loadingClients, setLoadingClients] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [search, setSearch] = useState('');
+
+  const [routeFilter, setRouteFilter] = useState('');
+  const [driverFilter, setDriverFilter] = useState('');
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isRoutesModalOpen, setIsRoutesModalOpen] = useState(false);
+  const [editingClient, setEditingClient] = useState<Client | null>(null);
+  const [routeStopIds, setRouteStopIds] = useState<string[]>([]);
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+  const [showLocalBanner, setShowLocalBanner] = useState(true);
+  const [toast, setToast] = useState('');
+
+  const storageMode = getStorageMode();
+  const isAdmin = session?.role === 'admin';
+  const isSalesperson = session?.role === 'salesperson';
+  const canAccessRoutes = isAdmin || Boolean(session?.permissions.canAccessRoutes);
+  const canAccessDrivers = isAdmin || Boolean(session?.permissions.canAccessDrivers);
+
+  function showToast(message: string) {
+    setToast(message);
+    window.setTimeout(() => {
+      setToast((current) => (current === message ? '' : current));
+    }, 3000);
+  }
+
+  const loadData = useCallback(async () => {
+    setLoadingClients(true);
+    setErrorMessage('');
+    try {
+      const [clientsData, usersData, routesData] = await Promise.all([
+        listClients(),
+        listUsers(),
+        listRoutes(),
+      ]);
+      setClients(clientsData);
+      setUsers(usersData);
+      setRoutes(routesData);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Erro ao carregar dados.',
+      );
+    } finally {
+      setLoadingClients(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    restoreSession()
+      .then((restored) => {
+        setSession(restored);
+      })
+      .finally(() => {
+        setCheckingAuth(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (session) {
+      loadData();
+    }
+  }, [session, loadData]);
+
+  function handleLoginSuccess(newSession: AuthSession) {
+    setSession(newSession);
+    setActiveTab('clients');
+  }
+
+  function closeSidebarOnMobile() {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
+  }
+
+  const driverUsers = useMemo(
+    () =>
+      users
+        .filter((u) => u.role === 'driver')
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    [users],
+  );
+
+  const driverOptions = useMemo(
+    () =>
+      uniqueSorted([
+        ...driverUsers.filter((u) => u.active).map((u) => u.name),
+        ...clients.map((c) => c.driver),
+      ]),
+    [driverUsers, clients],
+  );
+
+  const routeOptions = useMemo(
+    () =>
+      uniqueSorted([
+        ...routes.map((r) => r.name),
+        ...clients.map((c) => c.route),
+      ]),
+    [routes, clients],
+  );
+
+  const salespersonOptions = useMemo(
+    () =>
+      uniqueSorted([
+        ...clients.map((c) => c.salesperson),
+        ...users.filter((u) => u.role === 'salesperson').map((u) => u.name),
+      ]),
+    [clients, users],
+  );
+
+  const activeFiltersCount = (routeFilter ? 1 : 0) + (driverFilter ? 1 : 0);
+
+  const filteredClients = useMemo(() => {
+    const query = normalizeText(search);
+    return clients.filter((client) => {
+      if (routeFilter && client.route !== routeFilter) return false;
+      if (driverFilter && client.driver !== driverFilter) return false;
+      if (!query) return true;
+
+      const haystack = normalizeText(
+        `${client.name} ${client.location} ${client.phone} ${client.notes} ${client.driver} ${client.route} ${client.salesperson}`,
+      );
+      return haystack.includes(query);
+    });
+  }, [clients, search, routeFilter, driverFilter]);
+
+  function clearAllFilters() {
+    setSearch('');
+    setRouteFilter('');
+    setDriverFilter('');
+  }
+
+  async function handleSaveClient(input: ClientInput, editingId?: string) {
+    if (editingId) {
+      const updated = await updateClientRecord(editingId, input);
+      setClients((prev) =>
+        prev
+          .map((item) => (item.id === editingId ? updated : item))
+          .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+      );
+      showToast('Cadastro atualizado com sucesso!');
+    } else {
+      const created = await createClientRecord(input);
+      setClients((prev) =>
+        [created, ...prev].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+      );
+      showToast(
+        isAdmin
+          ? 'Cliente cadastrado com sucesso!'
+          : 'Nova rota cadastrada com sucesso!',
+      );
+    }
+  }
+
+  const routeStops = useMemo(() => {
+    const byId = new Map(clients.map((c) => [c.id, c]));
+    return routeStopIds
+      .map((id) => byId.get(id))
+      .filter((item): item is Client => Boolean(item));
+  }, [clients, routeStopIds]);
+
+  function handleToggleStop(client: Client) {
+    setRouteStopIds((prev) => {
+      if (prev.includes(client.id)) {
+        showToast(`"${client.name}" removida da rota.`);
+        return prev.filter((id) => id !== client.id);
+      }
+      if (prev.length >= MAX_ROUTE_STOPS) {
+        showToast(`Limite máximo de ${MAX_ROUTE_STOPS} paradas atingido.`);
+        return prev;
+      }
+      const nextOrder = prev.length + 1;
+      showToast(`${nextOrder}ª parada adicionada: ${client.name}`);
+      return [...prev, client.id];
+    });
+  }
+
+  function handleMoveStop(index: number, direction: 'up' | 'down') {
+    setRouteStopIds((prev) => {
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+  }
+
+  function handleRemoveStop(clientId: string) {
+    setRouteStopIds((prev) => prev.filter((id) => id !== clientId));
+  }
+
+  function handleClearStops() {
+    setRouteStopIds([]);
+    showToast('Rota limpa.');
+  }
+
+  async function handleDeleteClient(client: Client) {
+    if (!isAdmin) return;
+    await deleteClientRecord(client.id);
+    setClients((prev) => prev.filter((item) => item.id !== client.id));
+    setRouteStopIds((prev) => prev.filter((id) => id !== client.id));
+    showToast('Cliente excluído.');
+  }
+
+  async function handleCreateUser(input: AppUserInput) {
+    const created = await createUserRecord(input);
+    setUsers((prev) => [...prev, created]);
+    showToast(
+      created.role === 'driver'
+        ? `Motorista "${created.name}" adicionado aos Usuários e Motoristas!`
+        : 'Usuário criado com sucesso!',
+    );
+  }
+
+  async function handleUpdateUser(id: string, input: AppUserInput) {
+    const updated = await updateUserRecord(id, input);
+    setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
+    showToast('Usuário atualizado!');
+  }
+
+  async function handleDeleteUser(id: string) {
+    await deleteUserRecord(id);
+    setUsers((prev) => prev.filter((u) => u.id !== id));
+    showToast('Usuário excluído.');
+  }
+
+  async function handleCreateRoute(name: string) {
+    const created = await createRouteRecord(name);
+    setRoutes((prev) =>
+      [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    );
+    showToast(`Rota "${created.name}" cadastrada!`);
+  }
+
+  async function handleUpdateRoute(id: string, name: string) {
+    const updated = await updateRouteRecord(id, name);
+    setRoutes((prev) =>
+      prev
+        .map((r) => (r.id === id ? updated : r))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    );
+    showToast('Rota atualizada!');
+  }
+
+  async function handleDeleteRoute(id: string) {
+    const target = routes.find((r) => r.id === id);
+    await deleteRouteRecord(id);
+    setRoutes((prev) => prev.filter((r) => r.id !== id));
+    if (target && routeFilter === target.name) {
+      setRouteFilter('');
+    }
+    showToast('Rota excluída.');
+  }
+
+  async function handleLogout() {
+    await signOut();
+    setSession(null);
+    setClients([]);
+    setUsers([]);
+    setRouteStopIds([]);
+    setActiveTab('clients');
+    clearAllFilters();
+  }
+
+  function openNewClientModal() {
+    setEditingClient(null);
+    setIsModalOpen(true);
+    closeSidebarOnMobile();
+  }
+
+  function openEditClientModal(client: Client) {
+    setEditingClient(client);
+    setIsModalOpen(true);
+  }
+
+  function handleOpenPhoto(
+    photos: string[],
+    index: number,
+    clientName: string,
+  ) {
+    setLightbox({ photos, index, clientName });
+  }
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-dvh bg-slate-900 flex items-center justify-center text-white">
+        <div className="flex items-center gap-3 text-slate-300">
+          <MapPin className="w-6 h-6 text-blue-500 animate-pulse" />
+          <span className="font-medium">Carregando...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+  }
+
+  const effectiveTab: AppTab =
+    activeTab === 'users' && isAdmin
+      ? 'users'
+      : activeTab === 'routes' && canAccessRoutes
+        ? 'routes'
+        : activeTab === 'drivers' && canAccessDrivers
+          ? 'drivers'
+          : 'clients';
+
+  const showClientsView = effectiveTab === 'clients';
+  const showBottomRouteBar = showClientsView && routeStops.length > 0 && !sidebarOpen;
+
+  const roleBadgeClass = isAdmin
+    ? 'bg-blue-500/20 text-blue-300 border border-blue-400/30'
+    : isSalesperson
+      ? 'bg-violet-500/20 text-violet-200 border border-violet-400/30'
+      : 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/30';
+
+  const fabClass = isAdmin
+    ? 'bg-slate-900 hover:bg-slate-800 shadow-slate-900/30'
+    : isSalesperson
+      ? 'bg-violet-600 hover:bg-violet-700 shadow-violet-600/30'
+      : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/30';
+
+  return (
+    <div className="min-h-dvh bg-slate-100">
+      {/* Barra Lateral Esquerda (com opção de esconder) */}
+      <LeftSidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        session={session}
+        storageMode={storageMode}
+        activeTab={effectiveTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          closeSidebarOnMobile();
+        }}
+        clientsCount={clients.length}
+        routesCount={routes.length}
+        driversCount={driverUsers.length}
+        usersCount={users.length}
+        stops={routeStops}
+        onMoveStop={handleMoveStop}
+        onRemoveStop={handleRemoveStop}
+        onClearStops={handleClearStops}
+        onNewClient={openNewClientModal}
+        onLogout={handleLogout}
+      />
+
+      {/* Área Principal (ajusta margem automaticamente quando a barra esquerda abre/fecha no desktop) */}
+      <div
+        className={`min-h-dvh transition-[padding] duration-200 ease-out ${
+          sidebarOpen ? 'lg:pl-80' : 'lg:pl-0'
+        } ${showBottomRouteBar ? 'pb-40' : 'pb-24'}`}
+      >
+        {/* Cabeçalho fixo */}
+        <header className="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+          <div className="max-w-2xl mx-auto px-4 pt-3.5 pb-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen((prev) => !prev)}
+                  title={sidebarOpen ? 'Esconder menu lateral' : 'Mostrar menu lateral'}
+                  aria-label={sidebarOpen ? 'Esconder menu lateral' : 'Mostrar menu lateral'}
+                  className="relative p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                >
+                  {sidebarOpen ? (
+                    <PanelLeftClose className="w-5 h-5" />
+                  ) : (
+                    <PanelLeftOpen className="w-5 h-5" />
+                  )}
+                  {!sidebarOpen && routeStops.length > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-emerald-500 text-[10px] font-bold text-white flex items-center justify-center">
+                      {routeStops.length}
+                    </span>
+                  )}
+                </button>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-base font-bold leading-tight truncate">
+                      {effectiveTab === 'users'
+                        ? 'Usuários'
+                        : effectiveTab === 'routes'
+                          ? 'Cadastro de Rotas'
+                          : effectiveTab === 'drivers'
+                            ? 'Motoristas'
+                            : 'RotaClientes'}
+                    </h1>
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${roleBadgeClass}`}
+                    >
+                      {getRoleLabel(session.role)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 truncate">
+                    Olá, {session.driverName}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={loadData}
+                  disabled={loadingClients}
+                  aria-label="Atualizar dados"
+                  className="p-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-4 h-4 ${loadingClients ? 'animate-spin' : ''}`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Sair"
+                  className="p-2.5 rounded-xl text-slate-300 hover:text-red-300 hover:bg-slate-800 transition cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Barra de busca (visível na tela de Cadastros) */}
+            {showClientsView && (
+              <div className="relative">
+                <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={
+                    isAdmin
+                      ? 'Buscar cliente, rota, motorista ou vendedor...'
+                      : 'Pesquisar rota ou cliente...'
+                  }
+                  className="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-white text-slate-900 placeholder:text-slate-400 text-base shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    aria-label="Limpar busca"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* Conteúdo Principal */}
+        <main className="max-w-2xl mx-auto px-4 pt-4 space-y-3.5">
+          {effectiveTab === 'users' ? (
+            <UsersTab
+              users={users}
+              currentUserId={session.userId}
+              onCreateUser={handleCreateUser}
+              onUpdateUser={handleUpdateUser}
+              onDeleteUser={handleDeleteUser}
+            />
+          ) : effectiveTab === 'routes' ? (
+            <RoutesTab
+              routes={routes}
+              clients={clients}
+              canDelete={isAdmin}
+              onCreateRoute={handleCreateRoute}
+              onUpdateRoute={handleUpdateRoute}
+              onDeleteRoute={handleDeleteRoute}
+              onFilterByRoute={(routeName) => {
+                setRouteFilter(routeName);
+                setActiveTab('clients');
+              }}
+            />
+          ) : effectiveTab === 'drivers' ? (
+            <DriversTab
+              driverUsers={driverUsers}
+              clients={clients}
+              isAdmin={isAdmin}
+              onManageUsers={() => setActiveTab('users')}
+              onFilterByDriver={(driverName) => {
+                setDriverFilter(driverName);
+                setActiveTab('clients');
+              }}
+            />
+          ) : (
+            <>
+              {/* Aviso discreto do modo local (apenas no Painel Admin) */}
+              {isAdmin && storageMode === 'local' && showLocalBanner && (
+                <div className="rounded-2xl bg-blue-50 border border-blue-200 px-3.5 py-3 flex items-start gap-2.5 text-xs text-blue-900">
+                  <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <p className="flex-1 leading-relaxed">
+                    <strong>Modo demonstração local:</strong> os dados ficam salvos
+                    neste aparelho. Para compartilhar entre todos os motoristas na
+                    nuvem, configure o Supabase no arquivo <code>.env</code> (veja
+                    o <code>README.md</code>).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowLocalBanner(false)}
+                    aria-label="Fechar aviso"
+                    className="text-blue-500 hover:text-blue-800 p-0.5 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* Erro de carregamento */}
+              {errorMessage && (
+                <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+                  {errorMessage}
+                </div>
+              )}
+
+              {/* Filtros ativos vindos da barra lateral */}
+              {activeFiltersCount > 0 && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  {routeFilter && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full">
+                      Rota: {routeFilter}
+                      <button
+                        type="button"
+                        onClick={() => setRouteFilter('')}
+                        aria-label="Remover filtro de rota"
+                        className="hover:text-indigo-950 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  )}
+                  {driverFilter && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-sky-100 text-sky-800 px-3 py-1 rounded-full">
+                      Motorista: {driverFilter}
+                      <button
+                        type="button"
+                        onClick={() => setDriverFilter('')}
+                        aria-label="Remover filtro de motorista"
+                        className="hover:text-sky-950 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Contador */}
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {filteredClients.length}{' '}
+                  {filteredClients.length === 1
+                    ? 'cadastro encontrado'
+                    : 'cadastros encontrados'}
+                </span>
+                {(search || activeFiltersCount > 0) && (
+                  <button
+                    type="button"
+                    onClick={clearAllFilters}
+                    className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                  >
+                    Limpar filtros
+                  </button>
+                )}
+              </div>
+
+              {/* Lista de Clientes / Rotas */}
+              {loadingClients && clients.length === 0 ? (
+                <div className="py-12 text-center text-slate-500 text-sm">
+                  Carregando cadastros...
+                </div>
+              ) : filteredClients.length === 0 ? (
+                <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                    <MapPin className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-800">
+                      {search || activeFiltersCount > 0
+                        ? 'Nenhum resultado encontrado'
+                        : 'Nenhum cadastro ainda'}
+                    </h2>
+                    <p className="text-sm text-slate-500 mt-1">
+                      {search || activeFiltersCount > 0
+                        ? 'Tente ajustar a pesquisa ou limpar os filtros.'
+                        : 'Toque no botão abaixo para fazer o primeiro cadastro.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openNewClientModal}
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{isAdmin ? 'Cadastrar cliente' : 'Nova rota'}</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredClients.map((client) => {
+                    const stopIdx = routeStopIds.indexOf(client.id);
+                    return (
+                      <ClientCard
+                        key={client.id}
+                        client={client}
+                        canDelete={isAdmin}
+                        stopOrder={stopIdx >= 0 ? stopIdx + 1 : null}
+                        onToggleStop={handleToggleStop}
+                        onEdit={openEditClientModal}
+                        onDelete={handleDeleteClient}
+                        onOpenPhoto={handleOpenPhoto}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Botão Flutuante: Novo Cliente (Admin) / Nova Rota (Motorista e Vendedor) */}
+      {showClientsView && (
+        <button
+          type="button"
+          onClick={openNewClientModal}
+          className={`fixed right-5 z-30 h-14 px-5 rounded-full active:scale-95 text-white font-semibold text-base shadow-xl flex items-center gap-2 transition-all cursor-pointer ${
+            showBottomRouteBar ? 'bottom-20' : 'bottom-5'
+          } ${fabClass}`}
+        >
+          <Plus className="w-5 h-5" />
+          <span>{isAdmin ? 'Novo cliente' : 'Nova rota'}</span>
+        </button>
+      )}
+
+      {/* Barra inferior rápida de paradas quando o menu lateral estiver escondido */}
+      {showBottomRouteBar && (
+        <RouteBuilderBar
+          stops={routeStops}
+          onMoveStop={handleMoveStop}
+          onRemoveStop={handleRemoveStop}
+          onClearStops={handleClearStops}
+        />
+      )}
+
+      {/* Modal de Cadastro / Edição */}
+      <ClientFormModal
+        isOpen={isModalOpen}
+        panelMode={session.role}
+        defaultDriverName={session.role === 'driver' ? session.driverName : ''}
+        defaultSalespersonName={
+          session.role === 'salesperson' ? session.driverName : ''
+        }
+        editingClient={editingClient}
+        driverSuggestions={driverOptions}
+        routeSuggestions={routeOptions}
+        salespersonSuggestions={salespersonOptions}
+        canManageRoutes={canAccessRoutes}
+        onOpenManageRoutes={() => setIsRoutesModalOpen(true)}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleSaveClient}
+      />
+
+      {/* Modal dedicado de Cadastro / Gerenciamento de Rotas */}
+      {canAccessRoutes && (
+        <RoutesModal
+          isOpen={isRoutesModalOpen}
+          routes={routes}
+          canDelete={isAdmin}
+          onClose={() => setIsRoutesModalOpen(false)}
+          onCreateRoute={handleCreateRoute}
+          onUpdateRoute={handleUpdateRoute}
+          onDeleteRoute={handleDeleteRoute}
+        />
+      )}
+
+      {/* Lightbox para visualizar fotos ampliadas */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4"
+          onClick={() => setLightbox(null)}
+        >
+          <div
+            className="w-full max-w-lg flex items-center justify-between text-white mb-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <p className="font-semibold text-sm truncate">
+                {lightbox.clientName}
+              </p>
+              <p className="text-xs text-slate-400">
+                Foto {lightbox.index + 1} de {lightbox.photos.length}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightbox(null)}
+              aria-label="Fechar foto"
+              className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div
+            className="relative w-full max-w-lg flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={lightbox.photos[lightbox.index]}
+              alt={`Foto ${lightbox.index + 1} de ${lightbox.clientName}`}
+              className="max-h-[75dvh] w-auto max-w-full rounded-2xl object-contain shadow-2xl"
+            />
+
+            {lightbox.photos.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightbox((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            index:
+                              (prev.index - 1 + prev.photos.length) %
+                              prev.photos.length,
+                          }
+                        : null,
+                    )
+                  }
+                  aria-label="Foto anterior"
+                  className="absolute left-2 p-2.5 rounded-full bg-black/60 hover:bg-black/80 text-white cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightbox((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            index: (prev.index + 1) % prev.photos.length,
+                          }
+                        : null,
+                    )
+                  }
+                  aria-label="Próxima foto"
+                  className="absolute right-2 p-2.5 rounded-full bg-black/60 hover:bg-black/80 text-white cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Toast de feedback */}
+      {toast && (
+        <div
+          className={`fixed left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap ${
+            showBottomRouteBar ? 'bottom-36' : 'bottom-22'
+          }`}
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
