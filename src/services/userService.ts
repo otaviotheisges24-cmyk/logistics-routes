@@ -7,6 +7,8 @@ interface SupabaseSafeUserRow {
   id: string;
   name: string;
   username: string;
+  email: string | null;
+  phone: string | null;
   role: UserRole;
   active: boolean;
   permissions: Partial<UserPermissions> | null;
@@ -49,6 +51,8 @@ function mapRowToSafeUser(row: SupabaseSafeUserRow): AppUser {
     id: row.id,
     name: row.name,
     username: row.username,
+    email: row.email ?? '',
+    phone: row.phone ?? '',
     role: row.role,
     active: row.active,
     permissions: normalizePermissions(row.role, row.permissions),
@@ -61,6 +65,8 @@ function stripLocalHash(user: StoredLocalUser): AppUser {
     id: user.id,
     name: user.name,
     username: user.username,
+    email: user.email ?? '',
+    phone: user.phone ?? '',
     role: user.role,
     active: user.active,
     permissions: normalizePermissions(user.role, user.permissions),
@@ -83,6 +89,8 @@ async function getDefaultLocalUsers(): Promise<StoredLocalUser[]> {
       id: 'user-admin',
       name: 'Administrador',
       username: import.meta.env.VITE_ADMIN_USER?.trim() || 'admin',
+      email: '',
+      phone: '',
       passwordHash: adminHash,
       role: 'admin',
       active: true,
@@ -93,6 +101,8 @@ async function getDefaultLocalUsers(): Promise<StoredLocalUser[]> {
       id: 'user-motorista',
       name: 'Motorista Padrão',
       username: import.meta.env.VITE_DRIVER_USER?.trim() || 'motorista',
+      email: '',
+      phone: '',
       passwordHash: driverHash,
       role: 'driver',
       active: true,
@@ -103,6 +113,8 @@ async function getDefaultLocalUsers(): Promise<StoredLocalUser[]> {
       id: 'user-vendedor',
       name: 'Vendedor Padrão',
       username: import.meta.env.VITE_SALESPERSON_USER?.trim() || 'vendedor',
+      email: '',
+      phone: '',
       passwordHash: salesHash,
       role: 'salesperson',
       active: true,
@@ -126,7 +138,11 @@ export async function readLocalStoredUsers(): Promise<StoredLocalUser[]> {
       localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(defaults));
       return defaults;
     }
-    return parsed;
+    return parsed.map((u) => ({
+      ...u,
+      email: u.email ?? '',
+      phone: u.phone ?? '',
+    }));
   } catch {
     const defaults = await getDefaultLocalUsers();
     localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(defaults));
@@ -134,7 +150,7 @@ export async function readLocalStoredUsers(): Promise<StoredLocalUser[]> {
   }
 }
 
-function writeLocalStoredUsers(users: StoredLocalUser[]): void {
+export function writeLocalStoredUsers(users: StoredLocalUser[]): void {
   localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
 }
 
@@ -154,6 +170,8 @@ export async function listUsers(): Promise<AppUser[]> {
 export async function createUserRecord(input: AppUserInput): Promise<AppUser> {
   const cleanUsername = input.username.trim().toLowerCase();
   const cleanName = input.name.trim();
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanPhone = input.phone.trim();
   const cleanPassword = (input.password ?? '').trim();
   const cleanPermissions = normalizePermissions(input.role, input.permissions);
 
@@ -174,6 +192,8 @@ export async function createUserRecord(input: AppUserInput): Promise<AppUser> {
       p_role: input.role,
       p_active: input.active,
       p_permissions: cleanPermissions,
+      p_email: cleanEmail || null,
+      p_phone: cleanPhone || null,
     });
 
     if (error) {
@@ -197,6 +217,8 @@ export async function createUserRecord(input: AppUserInput): Promise<AppUser> {
     id: crypto.randomUUID ? crypto.randomUUID() : `user-${Date.now()}`,
     name: cleanName,
     username: cleanUsername,
+    email: cleanEmail,
+    phone: cleanPhone,
     passwordHash,
     role: input.role,
     active: input.active,
@@ -214,6 +236,8 @@ export async function updateUserRecord(
 ): Promise<AppUser> {
   const cleanUsername = input.username.trim().toLowerCase();
   const cleanName = input.name.trim();
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanPhone = input.phone.trim();
   const cleanPassword = (input.password ?? '').trim();
   const cleanPermissions = normalizePermissions(input.role, input.permissions);
 
@@ -235,6 +259,8 @@ export async function updateUserRecord(
       p_role: input.role,
       p_active: input.active,
       p_permissions: cleanPermissions,
+      p_email: cleanEmail || null,
+      p_phone: cleanPhone || null,
     });
 
     if (error) {
@@ -268,6 +294,8 @@ export async function updateUserRecord(
       ...user,
       name: cleanName,
       username: cleanUsername,
+      email: cleanEmail,
+      phone: cleanPhone,
       passwordHash: nextPasswordHash ?? user.passwordHash,
       role: input.role,
       active: input.active,

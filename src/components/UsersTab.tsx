@@ -14,9 +14,12 @@ import {
   Route,
   User,
   Lock,
+  Mail,
+  Phone,
 } from 'lucide-react';
 import type { AppUser, AppUserInput, UserRole } from '../types';
 import { getRoleLabel } from '../services/userService';
+import { formatPhoneBR } from '../utils/maps';
 
 interface UsersTabProps {
   users: AppUser[];
@@ -53,6 +56,8 @@ export function UsersTab({
 
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('driver');
   const [active, setActive] = useState(true);
@@ -71,6 +76,8 @@ export function UsersTab({
     setModalTab('details');
     setName('');
     setUsername('');
+    setEmail('');
+    setPhone('');
     setPassword('');
     setRole('driver');
     setActive(true);
@@ -85,6 +92,8 @@ export function UsersTab({
     setModalTab(initialTab);
     setName(user.name);
     setUsername(user.username);
+    setEmail(user.email);
+    setPhone(user.phone);
     setPassword('');
     setRole(user.role);
     setActive(user.active);
@@ -107,6 +116,8 @@ export function UsersTab({
       candidate = `${user.username}${suffix}`;
     }
     setUsername(candidate);
+    setEmail('');
+    setPhone('');
     setPassword('');
     setRole(user.role);
     setActive(user.active);
@@ -143,6 +154,8 @@ export function UsersTab({
       const payload: AppUserInput = {
         name,
         username,
+        email,
+        phone,
         password: password.trim() || undefined,
         role,
         active,
@@ -176,6 +189,8 @@ export function UsersTab({
       await onUpdateUser(user.id, {
         name: user.name,
         username: user.username,
+        email: user.email,
+        phone: user.phone,
         role: user.role,
         active: !user.active,
         permissions: user.permissions,
@@ -363,7 +378,7 @@ export function UsersTab({
                 )}
               </div>
 
-              {/* Login e Status de Criptografia */}
+              {/* Login, Recuperação e Status de Criptografia */}
               <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
                 <div>
                   <span className="text-slate-400 block">Login</span>
@@ -378,6 +393,22 @@ export function UsersTab({
                     Criptografada
                   </span>
                 </div>
+                {(user.email || user.phone) && (
+                  <div className="col-span-2 pt-1.5 border-t border-slate-200/70 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600">
+                    {user.email && (
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                        {user.email}
+                      </span>
+                    )}
+                    {user.phone && (
+                      <span className="inline-flex items-center gap-1">
+                        <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                        {user.phone}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Ação rápida ativar/desativar */}
@@ -544,6 +575,52 @@ export function UsersTab({
                             : 'Mín. 4 caracteres'
                         }
                         className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-base focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
+                      />
+                    </div>
+                  </div>
+
+                  {/* E-mail e Telefone para recuperação de senha */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="user-email"
+                        className="block text-sm font-semibold text-slate-700 mb-1.5"
+                      >
+                        E-mail{' '}
+                        <span className="text-slate-400 font-normal text-xs">
+                          (recuperação)
+                        </span>
+                      </label>
+                      <input
+                        id="user-email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="email@empresa.com"
+                        className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="user-phone"
+                        className="block text-sm font-semibold text-slate-700 mb-1.5"
+                      >
+                        Telefone{' '}
+                        <span className="text-slate-400 font-normal text-xs">
+                          (recuperação)
+                        </span>
+                      </label>
+                      <input
+                        id="user-phone"
+                        type="tel"
+                        inputMode="tel"
+                        value={phone}
+                        onChange={(e) =>
+                          setPhone(formatPhoneBR(e.target.value))
+                        }
+                        placeholder="(11) 99999-9999"
+                        className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
                       />
                     </div>
                   </div>

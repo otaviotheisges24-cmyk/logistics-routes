@@ -4,6 +4,7 @@ import {
   hashPasswordLocal,
   normalizePermissions,
   readLocalStoredUsers,
+  writeLocalStoredUsers,
 } from './userService';
 
 const SESSION_STORAGE_KEY = 'rotaclientes_session_v1';
@@ -144,4 +145,65 @@ export async function signInWithCredentials(
 
 export async function signOut(): Promise<void> {
   localStorage.removeItem(SESSION_STORAGE_KEY);
+}
+
+export type RecoveryMethod = 'email' | 'phone';
+
+export async function recoverPassword(
+  username: string,
+  method: RecoveryMethod,
+  contact: string,
+  newPassword: string,
+): Promise<void> {
+  const cleanUser = username.trim().toLowerCase();
+  const cleanPassword = newPassword.trim();
+
+  if (!cleanUser) {
+    throw new Error('Informe o seu usuário (login).');
+  }
+  if (cleanPassword.length < 4) {
+    throw new Error('A nova senha deve ter pelo menos 4 caracteres.');
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.rpc('recover_app_user_password', {
+      p_username: cleanUser,
+      p_method: method,
+      p_contact: contact.trim(),
+      p_new_password: cleanPassword,
+    });
+
+    if (error) {
+      throw new Error(
+        error.message ||
+          'Usuário ou dado de recuperação não confere. Contate o administrador.',
+      );
+    }
+    return;
+  }
+
+  const users = await readLocalStoredUsers();
+  const cleanDigits = contact.replace(/\D/g, '');
+  const cleanEmail = contact.trim().toLowerCase();
+
+  const target = users.find((u) => {
+    if (u.username.toLowerCase() !== cleanUser || !u.active) return false;
+    if (method === 'email') {
+      return Boolean(u.email) && u.email.trim().toLowerCase() === cleanEmail;
+    }
+    const storedDigits = (u.phone || '').replace(/\D/g, '');
+    return storedDigits.length >= 8 && storedDigits === cleanDigits;
+  });
+
+  if (!target) {
+    throw new Error(
+      'Usuário ou dado de recuperação não confere. Contate o administrador.',
+    );
+  }
+
+  const nextHash = await hashPasswordLocal(cleanPassword);
+  const updated = users.map((u) =>
+    u.id === target.id ? { ...u, passwordHash: nextHash } : u,
+  );
+  writeLocalStoredUsers(updated);
 }

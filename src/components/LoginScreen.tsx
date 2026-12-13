@@ -12,6 +12,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { signInWithCredentials } from '../services/authService';
 import type { AuthSession } from '../types';
 import { LgpdModal } from './LgpdModal';
+import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 interface LoginScreenProps {
   onLoginSuccess: (session: AuthSession) => void;
@@ -23,6 +24,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [lgpdOpen, setLgpdOpen] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -95,12 +97,21 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           </div>
 
           <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-semibold text-slate-700 mb-1.5"
-            >
-              Senha
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="password"
+                className="block text-sm font-semibold text-slate-700"
+              >
+                Senha
+              </label>
+              <button
+                type="button"
+                onClick={() => setForgotOpen(true)}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+              >
+                Esqueci minha senha
+              </button>
+            </div>
             <div className="relative">
               <Lock className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -145,6 +156,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       </div>
 
       <LgpdModal isOpen={lgpdOpen} onClose={() => setLgpdOpen(false)} />
+      <ForgotPasswordModal
+        isOpen={forgotOpen}
+        initialUsername={username}
+        onClose={() => setForgotOpen(false)}
+      />
     </div>
   );
 }
