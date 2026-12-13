@@ -11,6 +11,8 @@ import {
   ChevronRight,
   PanelLeftOpen,
   PanelLeftClose,
+  Route,
+  Truck,
 } from 'lucide-react';
 import type {
   AppUser,
@@ -506,31 +508,90 @@ export function App() {
               </div>
             </div>
 
-            {/* Barra de busca (visível na tela de Cadastros) */}
+            {/* Barra de busca + Filtros de Rota e Motorista */}
             {showClientsView && (
-              <div className="relative">
-                <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={
-                    isAdmin
-                      ? 'Buscar cliente, rota, motorista ou vendedor...'
-                      : 'Pesquisar rota ou cliente...'
-                  }
-                  className="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-white text-slate-900 placeholder:text-slate-400 text-base shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    aria-label="Limpar busca"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
+              <div className="space-y-2">
+                <div className="relative">
+                  <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={
+                      isAdmin
+                        ? 'Buscar cliente, rota, motorista ou vendedor...'
+                        : 'Pesquisar rota ou cliente...'
+                    }
+                    className="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-white text-slate-900 placeholder:text-slate-400 text-base shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      aria-label="Limpar busca"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Filtros: Rota e Motorista */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="relative">
+                    <Route className="w-4 h-4 text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      value={routeFilter}
+                      onChange={(e) => setRouteFilter(e.target.value)}
+                      aria-label="Filtrar por rota"
+                      className={`w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer ${
+                        routeFilter
+                          ? 'bg-indigo-600/30 border-indigo-400/60 text-white'
+                          : 'bg-slate-800 border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      <option value="" className="bg-slate-900 text-white">
+                        Todas as rotas
+                      </option>
+                      {routeOptions.map((opt) => (
+                        <option
+                          key={opt}
+                          value={opt}
+                          className="bg-slate-900 text-white"
+                        >
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="relative">
+                    <Truck className="w-4 h-4 text-sky-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      value={driverFilter}
+                      onChange={(e) => setDriverFilter(e.target.value)}
+                      aria-label="Filtrar por motorista"
+                      className={`w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer ${
+                        driverFilter
+                          ? 'bg-sky-600/30 border-sky-400/60 text-white'
+                          : 'bg-slate-800 border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      <option value="" className="bg-slate-900 text-white">
+                        Todos os motoristas
+                      </option>
+                      {driverOptions.map((opt) => (
+                        <option
+                          key={opt}
+                          value={opt}
+                          className="bg-slate-900 text-white"
+                        >
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
               </div>
             )}
           </div>
