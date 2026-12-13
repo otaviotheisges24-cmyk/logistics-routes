@@ -6,8 +6,6 @@ import {
   ShieldCheck,
   Truck,
   Briefcase,
-  Eye,
-  EyeOff,
   X,
   CheckCircle2,
   Ban,
@@ -15,6 +13,7 @@ import {
   KeyRound,
   Route,
   User,
+  Lock,
 } from 'lucide-react';
 import type { AppUser, AppUserInput, UserRole } from '../types';
 import { getRoleLabel } from '../services/userService';
@@ -64,9 +63,6 @@ export function UsersTab({
   const [formError, setFormError] = useState('');
   const [listError, setListError] = useState('');
 
-  const [visiblePasswords, setVisiblePasswords] = useState<
-    Record<string, boolean>
-  >({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -89,7 +85,7 @@ export function UsersTab({
     setModalTab(initialTab);
     setName(user.name);
     setUsername(user.username);
-    setPassword(user.password);
+    setPassword('');
     setRole(user.role);
     setActive(user.active);
     setCanAccessRoutes(user.permissions.canAccessRoutes);
@@ -111,7 +107,7 @@ export function UsersTab({
       candidate = `${user.username}${suffix}`;
     }
     setUsername(candidate);
-    setPassword(user.password);
+    setPassword('');
     setRole(user.role);
     setActive(user.active);
     setCanAccessRoutes(user.permissions.canAccessRoutes);
@@ -124,9 +120,21 @@ export function UsersTab({
     event.preventDefault();
     setFormError('');
 
-    if (!name.trim() || !username.trim() || !password.trim()) {
+    if (!name.trim() || !username.trim()) {
       setModalTab('details');
-      setFormError('Preencha nome, login e senha na aba Dados.');
+      setFormError('Preencha nome e login na aba Dados.');
+      return;
+    }
+
+    if (!editingUser && password.trim().length < 4) {
+      setModalTab('details');
+      setFormError('Defina uma senha com pelo menos 4 caracteres.');
+      return;
+    }
+
+    if (editingUser && password.trim() && password.trim().length < 4) {
+      setModalTab('details');
+      setFormError('A nova senha deve ter pelo menos 4 caracteres.');
       return;
     }
 
@@ -135,7 +143,7 @@ export function UsersTab({
       const payload: AppUserInput = {
         name,
         username,
-        password,
+        password: password.trim() || undefined,
         role,
         active,
         permissions:
@@ -168,7 +176,6 @@ export function UsersTab({
       await onUpdateUser(user.id, {
         name: user.name,
         username: user.username,
-        password: user.password,
         role: user.role,
         active: !user.active,
         permissions: user.permissions,
@@ -204,7 +211,7 @@ export function UsersTab({
             Gerenciar Usuários
           </h2>
           <p className="text-xs text-slate-500">
-            Usuários com perfil Motorista aparecem automaticamente em Motoristas
+            Senhas protegidas com criptografia bcrypt (LGPD)
           </p>
         </div>
         <button
@@ -227,7 +234,6 @@ export function UsersTab({
       <div className="space-y-2.5">
         {users.map((user) => {
           const isCurrent = user.id === currentUserId;
-          const isPasswordVisible = Boolean(visiblePasswords[user.id]);
 
           return (
             <article
@@ -357,7 +363,7 @@ export function UsersTab({
                 )}
               </div>
 
-              {/* Credenciais */}
+              {/* Login e Status de Criptografia */}
               <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
                 <div>
                   <span className="text-slate-400 block">Login</span>
@@ -365,30 +371,12 @@ export function UsersTab({
                     {user.username}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="text-slate-400 block">Senha</span>
-                    <span className="font-mono font-semibold text-slate-800">
-                      {isPasswordVisible ? user.password : '••••••••'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setVisiblePasswords((prev) => ({
-                        ...prev,
-                        [user.id]: !prev[user.id],
-                      }))
-                    }
-                    aria-label="Mostrar ou ocultar senha"
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer"
-                  >
-                    {isPasswordVisible ? (
-                      <EyeOff className="w-3.5 h-3.5" />
-                    ) : (
-                      <Eye className="w-3.5 h-3.5" />
-                    )}
-                  </button>
+                <div>
+                  <span className="text-slate-400 block">Senha</span>
+                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                    <Lock className="w-3 h-3" />
+                    Criptografada
+                  </span>
                 </div>
               </div>
 
@@ -538,15 +526,23 @@ export function UsersTab({
                         htmlFor="user-password"
                         className="block text-sm font-semibold text-slate-700 mb-1.5"
                       >
-                        Senha <span className="text-red-500">*</span>
+                        {editingUser ? 'Nova senha' : 'Senha'}{' '}
+                        {!editingUser && (
+                          <span className="text-red-500">*</span>
+                        )}
                       </label>
                       <input
                         id="user-password"
-                        type="text"
-                        required
+                        type="password"
+                        required={!editingUser}
+                        minLength={editingUser ? undefined : 4}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Ex: 123456"
+                        placeholder={
+                          editingUser
+                            ? 'Vazio para manter'
+                            : 'Mín. 4 caracteres'
+                        }
                         className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-base focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
                       />
                     </div>

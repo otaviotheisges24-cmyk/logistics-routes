@@ -1,14 +1,17 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { AuthSession, UserPermissions, UserRole } from '../types';
-import { normalizePermissions, readLocalUsers } from './userService';
+import {
+  hashPasswordLocal,
+  normalizePermissions,
+  readLocalStoredUsers,
+} from './userService';
 
 const SESSION_STORAGE_KEY = 'rotaclientes_session_v1';
 
-interface SupabaseUserRow {
+interface SupabaseSafeUserRow {
   id: string;
   name: string;
   username: string;
-  password: string;
   role: UserRole;
   active: boolean;
   permissions: Partial<UserPermissions> | null;
@@ -20,24 +23,18 @@ export async function restoreSession(): Promise<AuthSession | null> {
 
   try {
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
-    if (!parsed.username && !parsed.userId) return null;
+    if (!parsed.userId) return null;
 
     if (isSupabaseConfigured && supabase) {
-      let query = supabase.from('app_users').select('*');
-      if (parsed.username) {
-        query = query.ilike('username', parsed.username);
-      } else if (parsed.userId) {
-        query = query.eq('id', parsed.userId);
-      }
+      const { data, error } = await supabase.rpc('get_app_user_by_id', {
+        p_user_id: parsed.userId,
+      });
 
-      const { data, error } = await query.maybeSingle();
-      if (error || !data) {
-        localStorage.removeItem(SESSION_STORAGE_KEY);
-        return null;
-      }
+      const user = (Array.isArray(data) ? data[0] : data) as
+        | SupabaseSafeUserRow
+        | undefined;
 
-      const user = data as SupabaseUserRow;
-      if (!user.active) {
+      if (error || !user || !user.active) {
         localStorage.removeItem(SESSION_STORAGE_KEY);
         return null;
       }
@@ -54,13 +51,8 @@ export async function restoreSession(): Promise<AuthSession | null> {
       return freshSession;
     }
 
-    const users = readLocalUsers();
-    const matched = users.find(
-      (u) =>
-        (parsed.userId && u.id === parsed.userId) ||
-        (parsed.username &&
-          u.username.toLowerCase() === parsed.username.toLowerCase()),
-    );
+    const users = await readLocalStoredUsers();
+    const matched = users.find((u) => u.id === parsed.userId);
 
     if (!matched || !matched.active) {
       localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -87,18 +79,20 @@ export async function signInWithCredentials(
   const cleanUser = username.trim().toLowerCase();
 
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase
-      .from('app_users')
-      .select('*')
-      .ilike('username', cleanUser)
-      .maybeSingle();
+    const { data, error } = await supabase.rpc('login_app_user', {
+      p_username: cleanUser,
+      p_password: password,
+    });
 
     if (error) {
-      throw new Error(`Erro ao conectar no Supabase: ${error.message}`);
+      throw new Error(`Erro ao conectar no servidor: ${error.message}`);
     }
 
-    const matched = data as SupabaseUserRow | null;
-    if (!matched || matched.password !== password) {
+    const matched = (Array.isArray(data) ? data[0] : data) as
+      | SupabaseSafeUserRow
+      | undefined;
+
+    if (!matched) {
       throw new Error('Login ou senha incorretos.');
     }
 
@@ -119,9 +113,12 @@ export async function signInWithCredentials(
     return session;
   }
 
-  const users = readLocalUsers();
+  const users = await readLocalStoredUsers();
+  const attemptedHash = await hashPasswordLocal(password);
   const matched = users.find(
-    (u) => u.username.toLowerCase() === cleanUser && u.password === password,
+    (u) =>
+      u.username.toLowerCase() === cleanUser &&
+      u.passwordHash === attemptedHash,
   );
 
   if (!matched) {

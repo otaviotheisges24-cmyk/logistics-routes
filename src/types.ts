@@ -52,7 +52,6 @@ export interface AppUser {
   id: string;
   name: string;
   username: string;
-  password: string;
   role: UserRole;
   active: boolean;
   permissions: UserPermissions;
@@ -62,7 +61,7 @@ export interface AppUser {
 export interface AppUserInput {
   name: string;
   username: string;
-  password: string;
+  password?: string;
   role: UserRole;
   active: boolean;
   permissions: UserPermissions;

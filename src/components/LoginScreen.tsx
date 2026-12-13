@@ -1,8 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import { Lock, MapPin, User, ArrowRight, Cloud, HardDrive } from 'lucide-react';
+import {
+  Lock,
+  MapPin,
+  User,
+  ArrowRight,
+  Cloud,
+  HardDrive,
+  ShieldCheck,
+} from 'lucide-react';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { signInWithCredentials } from '../services/authService';
 import type { AuthSession } from '../types';
+import { LgpdModal } from './LgpdModal';
 
 interface LoginScreenProps {
   onLoginSuccess: (session: AuthSession) => void;
@@ -13,6 +22,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [lgpdOpen, setLgpdOpen] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -40,7 +50,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             RotaClientes
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Entre com seu login para acessar seu painel
+            Acesso restrito à equipe autorizada
           </p>
         </div>
 
@@ -52,12 +62,12 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             {isSupabaseConfigured ? (
               <>
                 <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Conectado na nuvem (Supabase)</span>
+                <span>Conexão segura na nuvem</span>
               </>
             ) : (
               <>
                 <HardDrive className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Modo local (sem nuvem configurada)</span>
+                <span>Modo local</span>
               </>
             )}
           </div>
@@ -67,7 +77,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               htmlFor="username"
               className="block text-sm font-semibold text-slate-700 mb-1.5"
             >
-              Login
+              Usuário
             </label>
             <div className="relative">
               <User className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -78,7 +88,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Digite seu login"
+                placeholder="Digite seu usuário"
                 className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-base focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
               />
             </div>
@@ -121,25 +131,20 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             {!loading && <ArrowRight className="w-5 h-5" />}
           </button>
 
-          <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
-            <p className="font-semibold text-slate-600">Acessos iniciais:</p>
-            <div className="grid grid-cols-3 gap-1.5 text-center">
-              <div className="rounded-lg bg-slate-50 border border-slate-200/70 py-1.5 px-1">
-                <p className="font-bold text-slate-800">Admin</p>
-                <p>admin / admin</p>
-              </div>
-              <div className="rounded-lg bg-slate-50 border border-slate-200/70 py-1.5 px-1">
-                <p className="font-bold text-indigo-700">Motorista</p>
-                <p>motorista</p>
-              </div>
-              <div className="rounded-lg bg-slate-50 border border-slate-200/70 py-1.5 px-1">
-                <p className="font-bold text-violet-700">Vendedor</p>
-                <p>vendedor</p>
-              </div>
-            </div>
+          <div className="pt-2 border-t border-slate-100 text-center">
+            <button
+              type="button"
+              onClick={() => setLgpdOpen(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Privacidade e Proteção de Dados (LGPD)</span>
+            </button>
           </div>
         </form>
       </div>
+
+      <LgpdModal isOpen={lgpdOpen} onClose={() => setLgpdOpen(false)} />
     </div>
   );
 }

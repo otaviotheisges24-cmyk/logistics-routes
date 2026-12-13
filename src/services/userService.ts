@@ -1,17 +1,20 @@
 import { supabase } from '../lib/supabase';
 import type { AppUser, AppUserInput, UserPermissions, UserRole } from '../types';
 
-const USERS_STORAGE_KEY = 'rotaclientes_users_v1';
+const USERS_STORAGE_KEY = 'rotaclientes_users_v2';
 
-interface SupabaseUserRow {
+interface SupabaseSafeUserRow {
   id: string;
   name: string;
   username: string;
-  password: string;
   role: UserRole;
   active: boolean;
   permissions: Partial<UserPermissions> | null;
   created_at: string;
+}
+
+interface StoredLocalUser extends AppUser {
+  passwordHash: string;
 }
 
 export function normalizePermissions(
@@ -30,14 +33,57 @@ export function normalizePermissions(
   };
 }
 
-function getDefaultUsers(): AppUser[] {
+export async function hashPasswordLocal(plain: string): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const data = new TextEncoder().encode(`rotaclientes::${plain}`);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return btoa(plain);
+}
+
+function mapRowToSafeUser(row: SupabaseSafeUserRow): AppUser {
+  return {
+    id: row.id,
+    name: row.name,
+    username: row.username,
+    role: row.role,
+    active: row.active,
+    permissions: normalizePermissions(row.role, row.permissions),
+    createdAt: row.created_at,
+  };
+}
+
+function stripLocalHash(user: StoredLocalUser): AppUser {
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    role: user.role,
+    active: user.active,
+    permissions: normalizePermissions(user.role, user.permissions),
+    createdAt: user.createdAt,
+  };
+}
+
+async function getDefaultLocalUsers(): Promise<StoredLocalUser[]> {
   const now = new Date().toISOString();
+  const [adminHash, driverHash, salesHash] = await Promise.all([
+    hashPasswordLocal(import.meta.env.VITE_ADMIN_PASSWORD?.trim() || 'admin'),
+    hashPasswordLocal(import.meta.env.VITE_DRIVER_PASSWORD?.trim() || 'motorista'),
+    hashPasswordLocal(
+      import.meta.env.VITE_SALESPERSON_PASSWORD?.trim() || 'vendedor',
+    ),
+  ]);
+
   return [
     {
       id: 'user-admin',
       name: 'Administrador',
       username: import.meta.env.VITE_ADMIN_USER?.trim() || 'admin',
-      password: import.meta.env.VITE_ADMIN_PASSWORD?.trim() || 'admin',
+      passwordHash: adminHash,
       role: 'admin',
       active: true,
       permissions: { canAccessRoutes: true, canAccessDrivers: true },
@@ -47,7 +93,7 @@ function getDefaultUsers(): AppUser[] {
       id: 'user-motorista',
       name: 'Motorista Padrão',
       username: import.meta.env.VITE_DRIVER_USER?.trim() || 'motorista',
-      password: import.meta.env.VITE_DRIVER_PASSWORD?.trim() || 'motorista',
+      passwordHash: driverHash,
       role: 'driver',
       active: true,
       permissions: { canAccessRoutes: false, canAccessDrivers: false },
@@ -57,7 +103,7 @@ function getDefaultUsers(): AppUser[] {
       id: 'user-vendedor',
       name: 'Vendedor Padrão',
       username: import.meta.env.VITE_SALESPERSON_USER?.trim() || 'vendedor',
-      password: import.meta.env.VITE_SALESPERSON_PASSWORD?.trim() || 'vendedor',
+      passwordHash: salesHash,
       role: 'salesperson',
       active: true,
       permissions: { canAccessRoutes: false, canAccessDrivers: false },
@@ -66,81 +112,49 @@ function getDefaultUsers(): AppUser[] {
   ];
 }
 
-function mapRowToUser(row: SupabaseUserRow): AppUser {
-  return {
-    id: row.id,
-    name: row.name,
-    username: row.username,
-    password: row.password,
-    role: row.role,
-    active: row.active,
-    permissions: normalizePermissions(row.role, row.permissions),
-    createdAt: row.created_at,
-  };
-}
-
-function normalizeLocalUser(raw: Partial<AppUser>): AppUser {
-  const role: UserRole =
-    raw.role === 'admin' || raw.role === 'driver' || raw.role === 'salesperson'
-      ? raw.role
-      : 'driver';
-  return {
-    id: raw.id ?? `user-${Date.now()}`,
-    name: raw.name ?? 'Usuário',
-    username: raw.username ?? 'usuario',
-    password: raw.password ?? '',
-    role,
-    active: raw.active !== false,
-    permissions: normalizePermissions(role, raw.permissions),
-    createdAt: raw.createdAt ?? new Date().toISOString(),
-  };
-}
-
-export function readLocalUsers(): AppUser[] {
+export async function readLocalStoredUsers(): Promise<StoredLocalUser[]> {
   const raw = localStorage.getItem(USERS_STORAGE_KEY);
   if (!raw) {
-    const defaults = getDefaultUsers();
+    const defaults = await getDefaultLocalUsers();
     localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(defaults));
     return defaults;
   }
   try {
-    const parsed = JSON.parse(raw) as Partial<AppUser>[];
+    const parsed = JSON.parse(raw) as StoredLocalUser[];
     if (!Array.isArray(parsed) || parsed.length === 0) {
-      const defaults = getDefaultUsers();
+      const defaults = await getDefaultLocalUsers();
       localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(defaults));
       return defaults;
     }
-    return parsed.map(normalizeLocalUser);
+    return parsed;
   } catch {
-    const defaults = getDefaultUsers();
+    const defaults = await getDefaultLocalUsers();
     localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(defaults));
     return defaults;
   }
 }
 
-function writeLocalUsers(users: AppUser[]): void {
+function writeLocalStoredUsers(users: StoredLocalUser[]): void {
   localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
 }
 
 export async function listUsers(): Promise<AppUser[]> {
   if (supabase) {
-    const { data, error } = await supabase
-      .from('app_users')
-      .select('*')
-      .order('created_at', { ascending: true });
-
-    if (!error && data) {
-      return (data as SupabaseUserRow[]).map(mapRowToUser);
+    const { data, error } = await supabase.rpc('list_app_users_safe');
+    if (error) {
+      throw new Error(`Erro ao carregar usuários: ${error.message}`);
     }
+    return ((data ?? []) as SupabaseSafeUserRow[]).map(mapRowToSafeUser);
   }
 
-  return readLocalUsers();
+  const stored = await readLocalStoredUsers();
+  return stored.map(stripLocalHash);
 }
 
 export async function createUserRecord(input: AppUserInput): Promise<AppUser> {
   const cleanUsername = input.username.trim().toLowerCase();
   const cleanName = input.name.trim();
-  const cleanPassword = input.password.trim();
+  const cleanPassword = (input.password ?? '').trim();
   const cleanPermissions = normalizePermissions(input.role, input.permissions);
 
   if (!cleanName) throw new Error('Informe o nome do usuário.');
@@ -148,21 +162,19 @@ export async function createUserRecord(input: AppUserInput): Promise<AppUser> {
   if (/\s/.test(cleanUsername)) {
     throw new Error('O login não pode conter espaços.');
   }
-  if (!cleanPassword) throw new Error('Informe uma senha.');
+  if (cleanPassword.length < 4) {
+    throw new Error('A senha deve ter pelo menos 4 caracteres.');
+  }
 
   if (supabase) {
-    const { data, error } = await supabase
-      .from('app_users')
-      .insert({
-        name: cleanName,
-        username: cleanUsername,
-        password: cleanPassword,
-        role: input.role,
-        active: input.active,
-        permissions: cleanPermissions,
-      })
-      .select('*')
-      .single();
+    const { data, error } = await supabase.rpc('create_app_user', {
+      p_name: cleanName,
+      p_username: cleanUsername,
+      p_password: cleanPassword,
+      p_role: input.role,
+      p_active: input.active,
+      p_permissions: cleanPermissions,
+    });
 
     if (error) {
       if (error.code === '23505') {
@@ -170,27 +182,30 @@ export async function createUserRecord(input: AppUserInput): Promise<AppUser> {
       }
       throw new Error(`Erro ao criar usuário: ${error.message}`);
     }
-    return mapRowToUser(data as SupabaseUserRow);
+
+    const row = Array.isArray(data) ? data[0] : data;
+    return mapRowToSafeUser(row as SupabaseSafeUserRow);
   }
 
-  const current = readLocalUsers();
+  const current = await readLocalStoredUsers();
   if (current.some((u) => u.username.toLowerCase() === cleanUsername)) {
     throw new Error('Já existe um usuário com este login.');
   }
 
-  const newUser: AppUser = {
+  const passwordHash = await hashPasswordLocal(cleanPassword);
+  const newUser: StoredLocalUser = {
     id: crypto.randomUUID ? crypto.randomUUID() : `user-${Date.now()}`,
     name: cleanName,
     username: cleanUsername,
-    password: cleanPassword,
+    passwordHash,
     role: input.role,
     active: input.active,
     permissions: cleanPermissions,
     createdAt: new Date().toISOString(),
   };
 
-  writeLocalUsers([...current, newUser]);
-  return newUser;
+  writeLocalStoredUsers([...current, newUser]);
+  return stripLocalHash(newUser);
 }
 
 export async function updateUserRecord(
@@ -199,7 +214,7 @@ export async function updateUserRecord(
 ): Promise<AppUser> {
   const cleanUsername = input.username.trim().toLowerCase();
   const cleanName = input.name.trim();
-  const cleanPassword = input.password.trim();
+  const cleanPassword = (input.password ?? '').trim();
   const cleanPermissions = normalizePermissions(input.role, input.permissions);
 
   if (!cleanName) throw new Error('Informe o nome do usuário.');
@@ -207,22 +222,20 @@ export async function updateUserRecord(
   if (/\s/.test(cleanUsername)) {
     throw new Error('O login não pode conter espaços.');
   }
-  if (!cleanPassword) throw new Error('Informe uma senha.');
+  if (cleanPassword && cleanPassword.length < 4) {
+    throw new Error('A nova senha deve ter pelo menos 4 caracteres.');
+  }
 
   if (supabase) {
-    const { data, error } = await supabase
-      .from('app_users')
-      .update({
-        name: cleanName,
-        username: cleanUsername,
-        password: cleanPassword,
-        role: input.role,
-        active: input.active,
-        permissions: cleanPermissions,
-      })
-      .eq('id', id)
-      .select('*')
-      .single();
+    const { data, error } = await supabase.rpc('update_app_user', {
+      p_id: id,
+      p_name: cleanName,
+      p_username: cleanUsername,
+      p_password: cleanPassword,
+      p_role: input.role,
+      p_active: input.active,
+      p_permissions: cleanPermissions,
+    });
 
     if (error) {
       if (error.code === '23505') {
@@ -230,10 +243,12 @@ export async function updateUserRecord(
       }
       throw new Error(`Erro ao atualizar usuário: ${error.message}`);
     }
-    return mapRowToUser(data as SupabaseUserRow);
+
+    const row = Array.isArray(data) ? data[0] : data;
+    return mapRowToSafeUser(row as SupabaseSafeUserRow);
   }
 
-  const current = readLocalUsers();
+  const current = await readLocalStoredUsers();
   if (
     current.some(
       (u) => u.id !== id && u.username.toLowerCase() === cleanUsername,
@@ -242,14 +257,18 @@ export async function updateUserRecord(
     throw new Error('Já existe outro usuário com este login.');
   }
 
-  let updated: AppUser | null = null;
+  const nextPasswordHash = cleanPassword
+    ? await hashPasswordLocal(cleanPassword)
+    : null;
+
+  let updated: StoredLocalUser | null = null;
   const next = current.map((user) => {
     if (user.id !== id) return user;
     updated = {
       ...user,
       name: cleanName,
       username: cleanUsername,
-      password: cleanPassword,
+      passwordHash: nextPasswordHash ?? user.passwordHash,
       role: input.role,
       active: input.active,
       permissions: cleanPermissions,
@@ -258,20 +277,20 @@ export async function updateUserRecord(
   });
 
   if (!updated) throw new Error('Usuário não encontrado.');
-  writeLocalUsers(next);
-  return updated;
+  writeLocalStoredUsers(next);
+  return stripLocalHash(updated);
 }
 
 export async function deleteUserRecord(id: string): Promise<void> {
   if (supabase) {
-    const { error } = await supabase.from('app_users').delete().eq('id', id);
+    const { error } = await supabase.rpc('delete_app_user', { p_id: id });
     if (error) {
-      throw new Error(`Erro ao excluir usuário: ${error.message}`);
+      throw new Error(error.message || 'Erro ao excluir usuário.');
     }
     return;
   }
 
-  const current = readLocalUsers();
+  const current = await readLocalStoredUsers();
   const target = current.find((u) => u.id === id);
   if (target?.role === 'admin') {
     const adminCount = current.filter((u) => u.role === 'admin').length;
@@ -280,7 +299,7 @@ export async function deleteUserRecord(id: string): Promise<void> {
     }
   }
 
-  writeLocalUsers(current.filter((u) => u.id !== id));
+  writeLocalStoredUsers(current.filter((u) => u.id !== id));
 }
 
 export function getRoleLabel(role: UserRole): string {

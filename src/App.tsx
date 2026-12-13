@@ -51,6 +51,7 @@ import { LeftSidebar, type AppTab } from './components/LeftSidebar';
 import { RoutesModal } from './components/RoutesModal';
 import { RoutesTab } from './components/RoutesTab';
 import { DriversTab } from './components/DriversTab';
+import { LgpdModal } from './components/LgpdModal';
 
 interface LightboxState {
   photos: string[];
@@ -84,6 +85,7 @@ export function App() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isRoutesModalOpen, setIsRoutesModalOpen] = useState(false);
+  const [isLgpdOpen, setIsLgpdOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [routeStopIds, setRouteStopIds] = useState<string[]>([]);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
@@ -421,6 +423,10 @@ export function App() {
         onRemoveStop={handleRemoveStop}
         onClearStops={handleClearStops}
         onNewClient={openNewClientModal}
+        onOpenLgpd={() => {
+          setIsLgpdOpen(true);
+          closeSidebarOnMobile();
+        }}
         onLogout={handleLogout}
       />
 
@@ -836,6 +842,9 @@ export function App() {
           </div>
         </div>
       )}
+
+      {/* Modal de Privacidade e LGPD */}
+      <LgpdModal isOpen={isLgpdOpen} onClose={() => setIsLgpdOpen(false)} />
 
       {/* Toast de feedback */}
       {toast && (

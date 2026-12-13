@@ -41,6 +41,7 @@ interface LeftSidebarProps {
   onRemoveStop: (clientId: string) => void;
   onClearStops: () => void;
   onNewClient: () => void;
+  onOpenLgpd: () => void;
   onLogout: () => void;
 }
 
@@ -60,6 +61,7 @@ export function LeftSidebar({
   onRemoveStop,
   onClearStops,
   onNewClient,
+  onOpenLgpd,
   onLogout,
 }: LeftSidebarProps) {
   const isAdmin = session.role === 'admin';
@@ -341,7 +343,15 @@ export function LeftSidebar({
         </div>
 
         {/* Rodapé da Sidebar */}
-        <div className="p-3 border-t border-slate-800">
+        <div className="p-3 border-t border-slate-800 space-y-1">
+          <button
+            type="button"
+            onClick={onOpenLgpd}
+            className="w-full py-2 px-3 rounded-xl text-xs font-medium text-slate-400 hover:text-emerald-300 hover:bg-slate-800 flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Privacidade e LGPD</span>
+          </button>
           <button
             type="button"
             onClick={onLogout}
