@@ -4,7 +4,6 @@ import {
   hashPasswordLocal,
   normalizePermissions,
   readLocalStoredUsers,
-  writeLocalStoredUsers,
 } from './userService';
 
 const SESSION_STORAGE_KEY = 'rotaclientes_session_v1';
@@ -147,63 +146,108 @@ export async function signOut(): Promise<void> {
   localStorage.removeItem(SESSION_STORAGE_KEY);
 }
 
-export type RecoveryMethod = 'email' | 'phone';
-
-export async function recoverPassword(
+/**
+ * Etapa 1: Solicita apenas o usuário e envia código de 6 dígitos por e-mail via Edge Function.
+ */
+export async function requestPasswordResetCode(
   username: string,
-  method: RecoveryMethod,
-  contact: string,
-  newPassword: string,
-): Promise<void> {
+): Promise<{ maskedEmail: string }> {
   const cleanUser = username.trim().toLowerCase();
-  const cleanPassword = newPassword.trim();
-
   if (!cleanUser) {
     throw new Error('Informe o seu usuário (login).');
   }
+
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error(
+      'Envio de código por e-mail requer o modo nuvem (Supabase) configurado.',
+    );
+  }
+
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
+  const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+
+  const response = await fetch(
+    `${supabaseUrl}/functions/v1/send-reset-code`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabaseAnonKey ?? '',
+      },
+      body: JSON.stringify({ username: cleanUser }),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    success?: boolean;
+    maskedEmail?: string;
+    error?: string;
+  };
+
+  if (!response.ok || !payload.success) {
+    throw new Error(
+      payload.error || 'Não foi possível enviar o código de recuperação.',
+    );
+  }
+
+  return { maskedEmail: payload.maskedEmail || 'seu e-mail cadastrado' };
+}
+
+/**
+ * Etapa 2: Valida o código de 6 dígitos para liberar a tela de nova senha.
+ */
+export async function verifyPasswordResetCode(
+  username: string,
+  code: string,
+): Promise<void> {
+  const cleanUser = username.trim().toLowerCase();
+  const cleanCode = code.replace(/\D/g, '').trim();
+
+  if (cleanCode.length !== 6) {
+    throw new Error('Digite o código de 6 dígitos enviado no seu e-mail.');
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Modo nuvem (Supabase) não configurado.');
+  }
+
+  const { error } = await supabase.rpc('verify_reset_code', {
+    p_username: cleanUser,
+    p_code: cleanCode,
+  });
+
+  if (error) {
+    throw new Error(error.message || 'Código inválido ou expirado.');
+  }
+}
+
+/**
+ * Etapa 3: Grava a nova senha criptografada com bcrypt e invalida o código usado.
+ */
+export async function resetPasswordWithCode(
+  username: string,
+  code: string,
+  newPassword: string,
+): Promise<void> {
+  const cleanUser = username.trim().toLowerCase();
+  const cleanCode = code.replace(/\D/g, '').trim();
+  const cleanPassword = newPassword.trim();
+
   if (cleanPassword.length < 4) {
     throw new Error('A nova senha deve ter pelo menos 4 caracteres.');
   }
 
-  if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase.rpc('recover_app_user_password', {
-      p_username: cleanUser,
-      p_method: method,
-      p_contact: contact.trim(),
-      p_new_password: cleanPassword,
-    });
-
-    if (error) {
-      throw new Error(
-        error.message ||
-          'Usuário ou dado de recuperação não confere. Contate o administrador.',
-      );
-    }
-    return;
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Modo nuvem (Supabase) não configurado.');
   }
 
-  const users = await readLocalStoredUsers();
-  const cleanDigits = contact.replace(/\D/g, '');
-  const cleanEmail = contact.trim().toLowerCase();
-
-  const target = users.find((u) => {
-    if (u.username.toLowerCase() !== cleanUser || !u.active) return false;
-    if (method === 'email') {
-      return Boolean(u.email) && u.email.trim().toLowerCase() === cleanEmail;
-    }
-    const storedDigits = (u.phone || '').replace(/\D/g, '');
-    return storedDigits.length >= 8 && storedDigits === cleanDigits;
+  const { error } = await supabase.rpc('reset_password_with_code', {
+    p_username: cleanUser,
+    p_code: cleanCode,
+    p_new_password: cleanPassword,
   });
 
-  if (!target) {
-    throw new Error(
-      'Usuário ou dado de recuperação não confere. Contate o administrador.',
-    );
+  if (error) {
+    throw new Error(error.message || 'Não foi possível redefinir a senha.');
   }
-
-  const nextHash = await hashPasswordLocal(cleanPassword);
-  const updated = users.map((u) =>
-    u.id === target.id ? { ...u, passwordHash: nextHash } : u,
-  );
-  writeLocalStoredUsers(updated);
 }

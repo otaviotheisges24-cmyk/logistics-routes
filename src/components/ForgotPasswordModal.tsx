@@ -1,18 +1,19 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   X,
   KeyRound,
   Mail,
-  Phone,
   User,
   Lock,
   CheckCircle2,
+  ShieldCheck,
+  ArrowLeft,
 } from 'lucide-react';
 import {
-  recoverPassword,
-  type RecoveryMethod,
+  requestPasswordResetCode,
+  resetPasswordWithCode,
+  verifyPasswordResetCode,
 } from '../services/authService';
-import { formatPhoneBR } from '../utils/maps';
 
 interface ForgotPasswordModalProps {
   isOpen: boolean;
@@ -20,33 +21,74 @@ interface ForgotPasswordModalProps {
   onClose: () => void;
 }
 
+type RecoveryStep = 'request' | 'verify' | 'reset' | 'done';
+
 export function ForgotPasswordModal({
   isOpen,
   initialUsername = '',
   onClose,
 }: ForgotPasswordModalProps) {
-  const [method, setMethod] = useState<RecoveryMethod>('email');
+  const [step, setStep] = useState<RecoveryStep>('request');
   const [username, setUsername] = useState(initialUsername);
-  const [contact, setContact] = useState('');
+  const [maskedEmail, setMaskedEmail] = useState('');
+  const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setStep('request');
+      setUsername(initialUsername);
+      setMaskedEmail('');
+      setCode('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setError('');
+    }
+  }, [isOpen, initialUsername]);
 
   if (!isOpen) return null;
 
-  function handleClose() {
+  async function handleRequestCode(event: FormEvent) {
+    event.preventDefault();
     setError('');
-    setSuccess(false);
-    setContact('');
-    setNewPassword('');
-    setConfirmPassword('');
-    onClose();
+    setLoading(true);
+    try {
+      const result = await requestPasswordResetCode(username);
+      setMaskedEmail(result.maskedEmail);
+      setCode('');
+      setStep('verify');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível enviar o código.',
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
-  async function handleSubmit(event: FormEvent) {
+  async function handleVerifyCode(event: FormEvent) {
+    event.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await verifyPasswordResetCode(username, code);
+      setStep('reset');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Código inválido ou expirado.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResetPassword(event: FormEvent) {
     event.preventDefault();
     setError('');
 
@@ -61,13 +103,29 @@ export function ForgotPasswordModal({
 
     setLoading(true);
     try {
-      await recoverPassword(username, method, contact, newPassword);
-      setSuccess(true);
+      await resetPasswordWithCode(username, code, newPassword);
+      setStep('done');
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Não foi possível redefinir a senha.',
+          : 'Não foi possível salvar a nova senha.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResendCode() {
+    setError('');
+    setLoading(true);
+    try {
+      const result = await requestPasswordResetCode(username);
+      setMaskedEmail(result.maskedEmail);
+      setCode('');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Erro ao reenviar código.',
       );
     } finally {
       setLoading(false);
@@ -80,12 +138,13 @@ export function ForgotPasswordModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="recover-modal-title"
-      onClick={handleClose}
+      onClick={onClose}
     >
       <div
         className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92dvh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Cabeçalho */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
@@ -99,13 +158,16 @@ export function ForgotPasswordModal({
                 Recuperar Senha
               </h2>
               <p className="text-xs text-slate-500">
-                Valide com seu e-mail ou telefone cadastrado
+                {step === 'request' && 'Passo 1 de 3 — Informe seu usuário'}
+                {step === 'verify' && 'Passo 2 de 3 — Código enviado no e-mail'}
+                {step === 'reset' && 'Passo 3 de 3 — Cadastre sua nova senha'}
+                {step === 'done' && 'Recuperação concluída'}
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={handleClose}
+            onClick={onClose}
             aria-label="Fechar"
             className="p-2 -mr-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
@@ -113,68 +175,14 @@ export function ForgotPasswordModal({
           </button>
         </div>
 
-        {success ? (
-          <div className="p-6 text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">
-                Senha redefinida!
-              </h3>
-              <p className="text-sm text-slate-500 mt-1">
-                Sua nova senha já foi salva com criptografia. Agora você pode
-                entrar normalmente na tela de login.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleClose}
-              className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base cursor-pointer transition"
-            >
-              Voltar para o login
-            </button>
-          </div>
-        ) : (
-          <form
-            onSubmit={handleSubmit}
-            className="p-5 space-y-4 overflow-y-auto"
-          >
-            {/* Método: E-mail ou Telefone */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
-              <button
-                type="button"
-                onClick={() => {
-                  setMethod('email');
-                  setContact('');
-                  setError('');
-                }}
-                className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  method === 'email'
-                    ? 'bg-white text-blue-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Mail className="w-3.5 h-3.5" />
-                <span>Por E-mail</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMethod('phone');
-                  setContact('');
-                  setError('');
-                }}
-                className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  method === 'phone'
-                    ? 'bg-white text-blue-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Phone className="w-3.5 h-3.5" />
-                <span>Por Telefone</span>
-              </button>
-            </div>
+        {/* Etapa 1: Somente solicitar o usuário */}
+        {step === 'request' && (
+          <form onSubmit={handleRequestCode} className="p-5 space-y-4">
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Digite seu <strong>usuário (login)</strong>. Enviaremos
+              automaticamente um código de 6 dígitos para o e-mail cadastrado na
+              sua conta.
+            </p>
 
             <div>
               <label
@@ -189,95 +197,12 @@ export function ForgotPasswordModal({
                   id="recover-username"
                   type="text"
                   required
+                  autoFocus
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Digite seu usuário"
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
+                  className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-base focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
                 />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="recover-contact"
-                className="block text-sm font-semibold text-slate-700 mb-1.5"
-              >
-                {method === 'email'
-                  ? 'E-mail cadastrado'
-                  : 'Telefone cadastrado'}
-              </label>
-              <div className="relative">
-                {method === 'email' ? (
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                ) : (
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                )}
-                <input
-                  id="recover-contact"
-                  type={method === 'email' ? 'email' : 'tel'}
-                  inputMode={method === 'email' ? 'email' : 'tel'}
-                  required
-                  value={contact}
-                  onChange={(e) =>
-                    setContact(
-                      method === 'phone'
-                        ? formatPhoneBR(e.target.value)
-                        : e.target.value,
-                    )
-                  }
-                  placeholder={
-                    method === 'email'
-                      ? 'seuemail@exemplo.com'
-                      : '(11) 99999-9999'
-                  }
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="recover-new-pass"
-                  className="block text-sm font-semibold text-slate-700 mb-1.5"
-                >
-                  Nova senha
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="recover-new-pass"
-                    type="password"
-                    required
-                    minLength={4}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Mín. 4 caracteres"
-                    className="w-full pl-10 pr-3 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="recover-confirm-pass"
-                  className="block text-sm font-semibold text-slate-700 mb-1.5"
-                >
-                  Confirmar senha
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="recover-confirm-pass"
-                    type="password"
-                    required
-                    minLength={4}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repita a senha"
-                    className="w-full pl-10 pr-3 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
-                  />
-                </div>
               </div>
             </div>
 
@@ -290,11 +215,183 @@ export function ForgotPasswordModal({
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base shadow-md shadow-blue-600/20 disabled:opacity-60 cursor-pointer transition"
+              className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base shadow-md shadow-blue-600/20 disabled:opacity-60 cursor-pointer transition flex items-center justify-center gap-2"
             >
-              {loading ? 'Validando...' : 'Redefinir senha'}
+              <Mail className="w-4 h-4" />
+              <span>
+                {loading ? 'Enviando código...' : 'Enviar código por e-mail'}
+              </span>
             </button>
           </form>
+        )}
+
+        {/* Etapa 2: Validar código de 6 dígitos */}
+        {step === 'verify' && (
+          <form onSubmit={handleVerifyCode} className="p-5 space-y-4">
+            <div className="rounded-2xl bg-blue-50 border border-blue-200 p-3.5 text-xs text-blue-900 flex items-start gap-2.5">
+              <Mail className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                Enviamos um código de 6 dígitos para{' '}
+                <strong>{maskedEmail}</strong>. Confira também a caixa de spam.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="recover-code"
+                className="block text-sm font-semibold text-slate-700 mb-1.5"
+              >
+                Código de verificação (6 dígitos)
+              </label>
+              <input
+                id="recover-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                required
+                autoFocus
+                value={code}
+                onChange={(e) =>
+                  setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                }
+                placeholder="000000"
+                className="w-full px-4 py-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-center text-2xl font-mono font-bold tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
+              />
+            </div>
+
+            {error && (
+              <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading || code.length !== 6}
+              className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base shadow-md shadow-blue-600/20 disabled:opacity-60 cursor-pointer transition"
+            >
+              {loading ? 'Validando código...' : 'Validar código'}
+            </button>
+
+            <div className="flex items-center justify-between pt-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('request');
+                  setError('');
+                }}
+                className="text-slate-500 hover:text-slate-800 font-medium inline-flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Trocar usuário
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleResendCode}
+                className="text-blue-600 hover:text-blue-800 font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Reenviar código
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Etapa 3: Código validado -> Tela liberada para inserir nova senha */}
+        {step === 'reset' && (
+          <form onSubmit={handleResetPassword} className="p-5 space-y-4">
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-900 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                <strong>Código confirmado!</strong> Agora defina sua nova senha.
+              </span>
+            </div>
+
+            <div>
+              <label
+                htmlFor="recover-new-pass"
+                className="block text-sm font-semibold text-slate-700 mb-1.5"
+              >
+                Nova senha
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="recover-new-pass"
+                  type="password"
+                  required
+                  autoFocus
+                  minLength={4}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Mínimo 4 caracteres"
+                  className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-base focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="recover-confirm-pass"
+                className="block text-sm font-semibold text-slate-700 mb-1.5"
+              >
+                Confirmar nova senha
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="recover-confirm-pass"
+                  type="password"
+                  required
+                  minLength={4}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repita a nova senha"
+                  className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-base focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
+                />
+              </div>
+            </div>
+
+            {error && (
+              <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-base shadow-md shadow-emerald-600/20 disabled:opacity-60 cursor-pointer transition"
+            >
+              {loading ? 'Salvando nova senha...' : 'Salvar nova senha'}
+            </button>
+          </form>
+        )}
+
+        {/* Etapa 4: Concluído */}
+        {step === 'done' && (
+          <div className="p-6 text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">
+                Senha redefinida com sucesso!
+              </h3>
+              <p className="text-sm text-slate-500 mt-1">
+                Sua nova senha já foi salva com criptografia. Agora você pode
+                entrar normalmente.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base cursor-pointer transition"
+            >
+              Voltar para o login
+            </button>
+          </div>
         )}
       </div>
     </div>
