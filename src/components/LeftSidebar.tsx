@@ -15,6 +15,7 @@ import {
   Briefcase,
   Cloud,
   HardDrive,
+  ArrowLeftRight,
 } from 'lucide-react';
 import type { AuthSession, Client, StorageMode } from '../types';
 import {
@@ -23,7 +24,7 @@ import {
 } from '../utils/maps';
 import { getRoleLabel } from '../services/userService';
 
-export type AppTab = 'clients' | 'routes' | 'drivers' | 'users';
+export type AppTab = 'clients' | 'exchanges' | 'routes' | 'drivers' | 'users';
 
 interface LeftSidebarProps {
   isOpen: boolean;
@@ -33,6 +34,7 @@ interface LeftSidebarProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
   clientsCount: number;
+  exchangesCount: number;
   routesCount: number;
   driversCount: number;
   usersCount: number;
@@ -53,6 +55,7 @@ export function LeftSidebar({
   activeTab,
   onSelectTab,
   clientsCount,
+  exchangesCount,
   routesCount,
   driversCount,
   usersCount,
@@ -175,6 +178,30 @@ export function LeftSidebar({
               </span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-black/20">
                 {clientsCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectTab('exchanges')}
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                activeTab === 'exchanges'
+                  ? 'bg-orange-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ArrowLeftRight className="w-4 h-4" />
+                <span>Trocas</span>
+              </span>
+              <span
+                className={`text-xs px-2 py-0.5 rounded-full ${
+                  exchangesCount > 0 && activeTab !== 'exchanges'
+                    ? 'bg-orange-500/25 text-orange-300'
+                    : 'bg-black/20'
+                }`}
+              >
+                {exchangesCount}
               </span>
             </button>
 

@@ -54,6 +54,7 @@ import { RoutesModal } from './components/RoutesModal';
 import { RoutesTab } from './components/RoutesTab';
 import { DriversTab } from './components/DriversTab';
 import { LgpdModal } from './components/LgpdModal';
+import { ExchangesTab } from './components/ExchangesTab';
 
 interface LightboxState {
   photos: string[];
@@ -199,8 +200,11 @@ export function App() {
       if (driverFilter && client.driver !== driverFilter) return false;
       if (!query) return true;
 
+      const exchangesText = (client.exchanges ?? [])
+        .map((e) => e.product)
+        .join(' ');
       const haystack = normalizeText(
-        `${client.name} ${client.location} ${client.phone} ${client.notes} ${client.driver} ${client.route} ${client.salesperson}`,
+        `${client.name} ${client.location} ${client.phone} ${client.notes} ${client.driver} ${client.route} ${client.salesperson} ${exchangesText}`,
       );
       return haystack.includes(query);
     });
@@ -283,6 +287,26 @@ export function App() {
     setClients((prev) => prev.filter((item) => item.id !== client.id));
     setRouteStopIds((prev) => prev.filter((id) => id !== client.id));
     showToast('Cliente excluído.');
+  }
+
+  async function handleClearExchanges(client: Client) {
+    const updated = await updateClientRecord(client.id, {
+      name: client.name,
+      location: client.location,
+      latitude: client.latitude,
+      longitude: client.longitude,
+      phone: client.phone,
+      notes: client.notes,
+      driver: client.driver,
+      route: client.route,
+      salesperson: client.salesperson,
+      photos: client.photos,
+      exchanges: [],
+    });
+    setClients((prev) =>
+      prev.map((item) => (item.id === client.id ? updated : item)),
+    );
+    showToast(`Trocas de ${client.name} concluídas!`);
   }
 
   async function handleCreateUser(input: AppUserInput) {
@@ -382,11 +406,17 @@ export function App() {
   const effectiveTab: AppTab =
     activeTab === 'users' && isAdmin
       ? 'users'
-      : activeTab === 'routes' && canAccessRoutes
-        ? 'routes'
-        : activeTab === 'drivers' && canAccessDrivers
-          ? 'drivers'
-          : 'clients';
+      : activeTab === 'exchanges'
+        ? 'exchanges'
+        : activeTab === 'routes' && canAccessRoutes
+          ? 'routes'
+          : activeTab === 'drivers' && canAccessDrivers
+            ? 'drivers'
+            : 'clients';
+
+  const exchangesCount = clients.filter(
+    (c) => c.exchanges && c.exchanges.length > 0,
+  ).length;
 
   const showClientsView = effectiveTab === 'clients';
   const showBottomRouteBar = showClientsView && routeStops.length > 0 && !sidebarOpen;
@@ -417,6 +447,7 @@ export function App() {
           closeSidebarOnMobile();
         }}
         clientsCount={clients.length}
+        exchangesCount={exchangesCount}
         routesCount={routes.length}
         driversCount={driverUsers.length}
         usersCount={users.length}
@@ -467,11 +498,13 @@ export function App() {
                     <h1 className="text-base font-bold leading-tight truncate">
                       {effectiveTab === 'users'
                         ? 'Usuários'
-                        : effectiveTab === 'routes'
-                          ? 'Cadastro de Rotas'
-                          : effectiveTab === 'drivers'
-                            ? 'Motoristas'
-                            : 'RotaClientes'}
+                        : effectiveTab === 'exchanges'
+                          ? 'Lista de Trocas'
+                          : effectiveTab === 'routes'
+                            ? 'Cadastro de Rotas'
+                            : effectiveTab === 'drivers'
+                              ? 'Motoristas'
+                              : 'RotaClientes'}
                     </h1>
                     <span
                       className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${roleBadgeClass}`}
@@ -606,6 +639,12 @@ export function App() {
               onCreateUser={handleCreateUser}
               onUpdateUser={handleUpdateUser}
               onDeleteUser={handleDeleteUser}
+            />
+          ) : effectiveTab === 'exchanges' ? (
+            <ExchangesTab
+              clients={clients}
+              onEditClient={openEditClientModal}
+              onClearExchanges={handleClearExchanges}
             />
           ) : effectiveTab === 'routes' ? (
             <RoutesTab

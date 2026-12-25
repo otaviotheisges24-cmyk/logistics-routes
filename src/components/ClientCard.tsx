@@ -14,6 +14,7 @@ import {
   Image as ImageIcon,
   PlusCircle,
   CheckCircle2,
+  ArrowLeftRight,
 } from 'lucide-react';
 import type { Client } from '../types';
 import {
@@ -161,6 +162,30 @@ export function ClientCard({
                   loading="lazy"
                 />
               </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Produtos de Troca */}
+      {client.exchanges.length > 0 && (
+        <div className="rounded-xl bg-orange-50/90 border border-orange-200/80 px-3 py-2.5 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-orange-800">
+            <ArrowLeftRight className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+            <span>
+              Produtos de troca ({client.exchanges.length}{' '}
+              {client.exchanges.length === 1 ? 'item' : 'itens'})
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {client.exchanges.map((item) => (
+              <span
+                key={item.id}
+                className="inline-flex items-center gap-1 text-xs font-medium bg-white text-slate-800 border border-orange-200/80 px-2 py-0.5 rounded-lg"
+              >
+                <strong className="text-orange-700">{item.quantity}x</strong>
+                <span>{item.product}</span>
+              </span>
             ))}
           </div>
         </div>

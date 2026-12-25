@@ -1,3 +1,9 @@
+export interface ExchangeItem {
+  id: string;
+  product: string;
+  quantity: number;
+}
+
 export interface Client {
   id: string;
   name: string;
@@ -10,6 +16,7 @@ export interface Client {
   route: string;
   salesperson: string;
   photos: string[];
+  exchanges: ExchangeItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -25,6 +32,7 @@ export interface ClientInput {
   route: string;
   salesperson: string;
   photos: string[];
+  exchanges: ExchangeItem[];
 }
 
 export interface DeliveryRoute {

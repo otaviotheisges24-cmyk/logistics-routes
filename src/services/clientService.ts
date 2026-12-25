@@ -1,5 +1,5 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type { Client, ClientInput, StorageMode } from '../types';
+import type { Client, ClientInput, ExchangeItem, StorageMode } from '../types';
 import { MAX_PHOTOS } from '../utils/photos';
 
 const LOCAL_STORAGE_KEY = 'rotaclientes_clients_v1';
@@ -16,6 +16,7 @@ interface SupabaseClientRow {
   route: string | null;
   salesperson: string | null;
   photos: string[] | null;
+  exchanges: ExchangeItem[] | null;
   created_at: string;
   updated_at: string;
 }
@@ -23,7 +24,7 @@ interface SupabaseClientRow {
 const SAMPLE_CLIENTS: Client[] = [
   {
     id: 'demo-1',
-    name: 'Mercado Bom Preço (Sr. Carlos)',
+    name: 'MERCADO BOM PREÇO (SR. CARLOS)',
     location: 'Av. Paulista, 1578 - Bela Vista, São Paulo - SP',
     latitude: -23.561414,
     longitude: -46.655881,
@@ -33,12 +34,13 @@ const SAMPLE_CLIENTS: Client[] = [
     route: 'Rota Centro',
     salesperson: 'Marcos Oliveira',
     photos: [],
+    exchanges: [],
     createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
     updatedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
   },
   {
     id: 'demo-2',
-    name: 'Padaria Pão Quente',
+    name: 'PADARIA PÃO QUENTE',
     location: 'Rua Augusta, 2690 - Jardins, São Paulo - SP',
     latitude: -23.56321,
     longitude: -46.66835,
@@ -48,12 +50,13 @@ const SAMPLE_CLIENTS: Client[] = [
     route: 'Rota Jardins',
     salesperson: 'Ana Paula',
     photos: [],
+    exchanges: [],
     createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
     updatedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
   },
   {
     id: 'demo-3',
-    name: 'Depósito Central Ferreira',
+    name: 'DEPÓSITO CENTRAL FERREIRA',
     location: 'https://maps.google.com/?q=-23.55052,-46.633308',
     latitude: -23.55052,
     longitude: -46.633308,
@@ -63,6 +66,7 @@ const SAMPLE_CLIENTS: Client[] = [
     route: 'Rota Centro',
     salesperson: 'Marcos Oliveira',
     photos: [],
+    exchanges: [],
     createdAt: new Date(Date.now() - 86400000).toISOString(),
     updatedAt: new Date(Date.now() - 86400000).toISOString(),
   },
@@ -75,11 +79,29 @@ function sanitizePhotos(photos: unknown): string[] {
     .slice(0, MAX_PHOTOS);
 }
 
+function sanitizeExchanges(exchanges: unknown): ExchangeItem[] {
+  if (!Array.isArray(exchanges)) return [];
+  return exchanges
+    .filter(
+      (item): item is Partial<ExchangeItem> =>
+        Boolean(item) && typeof item === 'object',
+    )
+    .map((item, idx) => ({
+      id:
+        typeof item.id === 'string' && item.id.trim()
+          ? item.id
+          : `ex-${Date.now()}-${idx}`,
+      product: String(item.product ?? '').trim(),
+      quantity: Math.max(1, Number(item.quantity) || 1),
+    }))
+    .filter((item) => item.product.length > 0);
+}
+
 function normalizeLocalClient(raw: Partial<Client>): Client {
   const now = new Date().toISOString();
   return {
     id: raw.id ?? `local-${Date.now()}`,
-    name: raw.name ?? '',
+    name: (raw.name ?? '').toUpperCase(),
     location: raw.location ?? '',
     latitude: typeof raw.latitude === 'number' ? raw.latitude : null,
     longitude: typeof raw.longitude === 'number' ? raw.longitude : null,
@@ -89,6 +111,7 @@ function normalizeLocalClient(raw: Partial<Client>): Client {
     route: raw.route ?? '',
     salesperson: raw.salesperson ?? '',
     photos: sanitizePhotos(raw.photos),
+    exchanges: sanitizeExchanges(raw.exchanges),
     createdAt: raw.createdAt ?? now,
     updatedAt: raw.updatedAt ?? now,
   };
@@ -97,7 +120,7 @@ function normalizeLocalClient(raw: Partial<Client>): Client {
 function mapRowToClient(row: SupabaseClientRow): Client {
   return {
     id: row.id,
-    name: row.name,
+    name: row.name.toUpperCase(),
     location: row.location,
     latitude: row.latitude,
     longitude: row.longitude,
@@ -107,6 +130,7 @@ function mapRowToClient(row: SupabaseClientRow): Client {
     route: row.route ?? '',
     salesperson: row.salesperson ?? '',
     photos: sanitizePhotos(row.photos),
+    exchanges: sanitizeExchanges(row.exchanges),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -158,7 +182,7 @@ export async function listClients(): Promise<Client[]> {
 
 export async function createClientRecord(input: ClientInput): Promise<Client> {
   const clean: ClientInput = {
-    name: input.name.trim(),
+    name: input.name.trim().toUpperCase(),
     location: input.location.trim(),
     latitude: input.latitude,
     longitude: input.longitude,
@@ -168,6 +192,7 @@ export async function createClientRecord(input: ClientInput): Promise<Client> {
     route: input.route.trim(),
     salesperson: input.salesperson.trim(),
     photos: sanitizePhotos(input.photos),
+    exchanges: sanitizeExchanges(input.exchanges),
   };
 
   if (supabase) {
@@ -184,6 +209,7 @@ export async function createClientRecord(input: ClientInput): Promise<Client> {
         route: clean.route || null,
         salesperson: clean.salesperson || null,
         photos: clean.photos,
+        exchanges: clean.exchanges,
       })
       .select('*')
       .single();
@@ -209,7 +235,7 @@ export async function createClientRecord(input: ClientInput): Promise<Client> {
 
 export async function updateClientRecord(id: string, input: ClientInput): Promise<Client> {
   const clean: ClientInput = {
-    name: input.name.trim(),
+    name: input.name.trim().toUpperCase(),
     location: input.location.trim(),
     latitude: input.latitude,
     longitude: input.longitude,
@@ -219,6 +245,7 @@ export async function updateClientRecord(id: string, input: ClientInput): Promis
     route: input.route.trim(),
     salesperson: input.salesperson.trim(),
     photos: sanitizePhotos(input.photos),
+    exchanges: sanitizeExchanges(input.exchanges),
   };
 
   if (supabase) {
@@ -235,6 +262,7 @@ export async function updateClientRecord(id: string, input: ClientInput): Promis
         route: clean.route || null,
         salesperson: clean.salesperson || null,
         photos: clean.photos,
+        exchanges: clean.exchanges,
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)

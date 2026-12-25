@@ -13,8 +13,10 @@ import {
   Briefcase,
   Camera,
   Trash2,
+  ArrowLeftRight,
+  Plus,
 } from 'lucide-react';
-import type { Client, ClientInput, UserRole } from '../types';
+import type { Client, ClientInput, ExchangeItem, UserRole } from '../types';
 import {
   extractCoordsFromText,
   formatPhoneBR,
@@ -62,6 +64,9 @@ export function ClientFormModal({
   const [route, setRoute] = useState('');
   const [salesperson, setSalesperson] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
+  const [exchanges, setExchanges] = useState<ExchangeItem[]>([]);
+  const [exchangeProduct, setExchangeProduct] = useState('');
+  const [exchangeQty, setExchangeQty] = useState('1');
 
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState('');
@@ -75,7 +80,7 @@ export function ClientFormModal({
   useEffect(() => {
     if (!isOpen) return;
     if (editingClient) {
-      setName(editingClient.name);
+      setName(editingClient.name.toUpperCase());
       setLocation(editingClient.location);
       setLatitude(editingClient.latitude);
       setLongitude(editingClient.longitude);
@@ -85,6 +90,7 @@ export function ClientFormModal({
       setRoute(editingClient.route);
       setSalesperson(editingClient.salesperson);
       setPhotos(editingClient.photos.slice(0, MAX_PHOTOS));
+      setExchanges(editingClient.exchanges ?? []);
     } else {
       setName('');
       setLocation('');
@@ -96,7 +102,10 @@ export function ClientFormModal({
       setRoute('');
       setSalesperson(defaultSalespersonName);
       setPhotos([]);
+      setExchanges([]);
     }
+    setExchangeProduct('');
+    setExchangeQty('1');
     setGpsError('');
     setPhotoError('');
     setSubmitError('');
@@ -179,6 +188,34 @@ export function ClientFormModal({
     setPhotoError('');
   }
 
+  function handleAddExchange() {
+    const cleanProduct = exchangeProduct.trim();
+    if (!cleanProduct) return;
+    const qty = Math.max(1, parseInt(exchangeQty, 10) || 1);
+    const item: ExchangeItem = {
+      id: crypto.randomUUID ? crypto.randomUUID() : `ex-${Date.now()}`,
+      product: cleanProduct,
+      quantity: qty,
+    };
+    setExchanges((prev) => [...prev, item]);
+    setExchangeProduct('');
+    setExchangeQty('1');
+  }
+
+  function handleUpdateExchangeQty(id: string, delta: number) {
+    setExchanges((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, quantity: Math.max(1, item.quantity + delta) }
+          : item,
+      ),
+    );
+  }
+
+  function handleRemoveExchange(id: string) {
+    setExchanges((prev) => prev.filter((item) => item.id !== id));
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setSubmitError('');
@@ -192,11 +229,24 @@ export function ClientFormModal({
       return;
     }
 
+    // Se o usuário digitou um produto de troca e clicou direto em Salvar, já inclui automaticamente
+    const pendingProduct = exchangeProduct.trim();
+    const finalExchanges: ExchangeItem[] = pendingProduct
+      ? [
+          ...exchanges,
+          {
+            id: crypto.randomUUID ? crypto.randomUUID() : `ex-${Date.now()}`,
+            product: pendingProduct,
+            quantity: Math.max(1, parseInt(exchangeQty, 10) || 1),
+          },
+        ]
+      : exchanges;
+
     setSaving(true);
     try {
       await onSave(
         {
-          name: name.trim(),
+          name: name.trim().toUpperCase(),
           location: location.trim(),
           latitude,
           longitude,
@@ -206,6 +256,7 @@ export function ClientFormModal({
           route: route.trim(),
           salesperson: salesperson.trim(),
           photos: photos.slice(0, MAX_PHOTOS),
+          exchanges: finalExchanges,
         },
         editingClient?.id,
       );
@@ -267,9 +318,9 @@ export function ClientFormModal({
                 required
                 autoFocus
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ex: Mercado do João"
-                className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-base focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
+                onChange={(e) => setName(e.target.value.toUpperCase())}
+                placeholder="EX: MERCADO DO JOÃO"
+                className="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-base uppercase focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
               />
             </div>
           </div>
@@ -536,6 +587,111 @@ export function ClientFormModal({
 
             {photoError && (
               <p className="text-xs text-red-600 font-medium">{photoError}</p>
+            )}
+          </div>
+
+          {/* Produtos de Troca (opcional) */}
+          <div className="space-y-2 rounded-2xl border border-orange-200/80 bg-orange-50/40 p-3.5">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="exchange-product"
+                className="text-sm font-semibold text-slate-800 flex items-center gap-1.5"
+              >
+                <ArrowLeftRight className="w-4 h-4 text-orange-600" />
+                <span>
+                  Produtos de troca{' '}
+                  <span className="text-slate-400 font-normal">(opcional)</span>
+                </span>
+              </label>
+              {exchanges.length > 0 && (
+                <span className="text-xs font-bold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full">
+                  {exchanges.length}{' '}
+                  {exchanges.length === 1 ? 'item' : 'itens'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                id="exchange-product"
+                type="text"
+                value={exchangeProduct}
+                onChange={(e) => setExchangeProduct(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddExchange();
+                  }
+                }}
+                placeholder="Produto para troca..."
+                className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+              <input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                aria-label="Quantidade"
+                value={exchangeQty}
+                onChange={(e) => setExchangeQty(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddExchange();
+                  }
+                }}
+                placeholder="Qtd"
+                className="w-20 px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm text-center font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+              <button
+                type="button"
+                onClick={handleAddExchange}
+                aria-label="Adicionar produto de troca"
+                className="shrink-0 px-3 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm flex items-center justify-center cursor-pointer transition"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+
+            {exchanges.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                {exchanges.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 bg-white rounded-xl border border-orange-200/70 px-3 py-2 text-sm"
+                  >
+                    <span className="font-medium text-slate-800 truncate flex-1">
+                      {item.product}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateExchangeQty(item.id, -1)}
+                        className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <span className="min-w-7 text-center font-bold text-orange-700 text-xs">
+                        {item.quantity}x
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateExchangeQty(item.id, 1)}
+                        className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center cursor-pointer"
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveExchange(item.id)}
+                        aria-label={`Remover ${item.product}`}
+                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 
