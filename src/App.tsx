@@ -643,6 +643,8 @@ export function App() {
           ) : effectiveTab === 'exchanges' ? (
             <ExchangesTab
               clients={clients}
+              routeOptions={routeOptions}
+              driverOptions={driverOptions}
               onEditClient={openEditClientModal}
               onClearExchanges={handleClearExchanges}
             />
