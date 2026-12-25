@@ -11,6 +11,7 @@ import {
   Package,
   ClipboardCopy,
   Check,
+  FileDown,
 } from 'lucide-react';
 import type { Client } from '../types';
 import {
@@ -18,6 +19,7 @@ import {
   buildWazeUrl,
   normalizeText,
 } from '../utils/maps';
+import { generateExchangesPdf } from '../utils/exchangesPdf';
 
 interface ExchangesTabProps {
   clients: Client[];
@@ -233,7 +235,7 @@ export function ExchangesTab({
       {/* Resumo consolidado para carregamento do caminhão */}
       {consolidatedProducts.length > 0 && (
         <div className="bg-slate-900 text-white rounded-2xl p-4 space-y-2.5 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 min-w-0">
               <Package className="w-4 h-4 text-orange-400 shrink-0" />
               <span className="text-xs font-bold uppercase tracking-wider text-slate-200 truncate">
@@ -241,23 +243,41 @@ export function ExchangesTab({
                 {routeFilter ? ` • ${routeFilter}` : ''}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={handleCopyLoadingList}
-              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-300">Copiado!</span>
-                </>
-              ) : (
-                <>
-                  <ClipboardCopy className="w-3.5 h-3.5" />
-                  <span>Copiar lista</span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleCopyLoadingList}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-emerald-300">Copiado!</span>
+                  </>
+                ) : (
+                  <>
+                    <ClipboardCopy className="w-3.5 h-3.5" />
+                    <span>Copiar</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  generateExchangesPdf({
+                    clients: filtered,
+                    consolidatedProducts,
+                    routeFilter,
+                    driverFilter,
+                    totalUnits,
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white shadow-sm transition cursor-pointer"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span>Gerar PDF</span>
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
