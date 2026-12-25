@@ -55,6 +55,7 @@ import { RoutesTab } from './components/RoutesTab';
 import { DriversTab } from './components/DriversTab';
 import { LgpdModal } from './components/LgpdModal';
 import { ExchangesTab } from './components/ExchangesTab';
+import { BackupModal } from './components/BackupModal';
 
 interface LightboxState {
   photos: string[];
@@ -89,6 +90,7 @@ export function App() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isRoutesModalOpen, setIsRoutesModalOpen] = useState(false);
   const [isLgpdOpen, setIsLgpdOpen] = useState(false);
+  const [isBackupOpen, setIsBackupOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [routeStopIds, setRouteStopIds] = useState<string[]>([]);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
@@ -456,6 +458,10 @@ export function App() {
         onRemoveStop={handleRemoveStop}
         onClearStops={handleClearStops}
         onNewClient={openNewClientModal}
+        onOpenBackup={() => {
+          setIsBackupOpen(true);
+          closeSidebarOnMobile();
+        }}
         onOpenLgpd={() => {
           setIsLgpdOpen(true);
           closeSidebarOnMobile();
@@ -947,6 +953,21 @@ export function App() {
 
       {/* Modal de Privacidade e LGPD */}
       <LgpdModal isOpen={isLgpdOpen} onClose={() => setIsLgpdOpen(false)} />
+
+      {/* Modal de Backup Manual (exclusivo do Administrador) */}
+      {isAdmin && (
+        <BackupModal
+          isOpen={isBackupOpen}
+          clients={clients}
+          routes={routes}
+          users={users}
+          onClose={() => setIsBackupOpen(false)}
+          onRestoreComplete={async () => {
+            await loadData();
+            showToast('Backup restaurado com sucesso!');
+          }}
+        />
+      )}
 
       {/* Toast de feedback */}
       {toast && (

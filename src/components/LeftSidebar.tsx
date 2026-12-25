@@ -16,6 +16,7 @@ import {
   Cloud,
   HardDrive,
   ArrowLeftRight,
+  HardDriveDownload,
 } from 'lucide-react';
 import type { AuthSession, Client, StorageMode } from '../types';
 import {
@@ -43,6 +44,7 @@ interface LeftSidebarProps {
   onRemoveStop: (clientId: string) => void;
   onClearStops: () => void;
   onNewClient: () => void;
+  onOpenBackup: () => void;
   onOpenLgpd: () => void;
   onLogout: () => void;
 }
@@ -64,6 +66,7 @@ export function LeftSidebar({
   onRemoveStop,
   onClearStops,
   onNewClient,
+  onOpenBackup,
   onOpenLgpd,
   onLogout,
 }: LeftSidebarProps) {
@@ -371,6 +374,16 @@ export function LeftSidebar({
 
         {/* Rodapé da Sidebar */}
         <div className="p-3 border-t border-slate-800 space-y-1">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onOpenBackup}
+              className="w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <HardDriveDownload className="w-4 h-4 text-blue-400" />
+              <span>Backup de Dados</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenLgpd}
