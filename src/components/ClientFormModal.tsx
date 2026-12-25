@@ -189,7 +189,7 @@ export function ClientFormModal({
   }
 
   function handleAddExchange() {
-    const cleanProduct = exchangeProduct.trim();
+    const cleanProduct = exchangeProduct.trim().toUpperCase();
     if (!cleanProduct) return;
     const qty = Math.max(1, parseInt(exchangeQty, 10) || 1);
     const item: ExchangeItem = {
@@ -230,7 +230,7 @@ export function ClientFormModal({
     }
 
     // Se o usuário digitou um produto de troca e clicou direto em Salvar, já inclui automaticamente
-    const pendingProduct = exchangeProduct.trim();
+    const pendingProduct = exchangeProduct.trim().toUpperCase();
     const finalExchanges: ExchangeItem[] = pendingProduct
       ? [
           ...exchanges,
@@ -616,15 +616,15 @@ export function ClientFormModal({
                 id="exchange-product"
                 type="text"
                 value={exchangeProduct}
-                onChange={(e) => setExchangeProduct(e.target.value)}
+                onChange={(e) => setExchangeProduct(e.target.value.toUpperCase())}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     handleAddExchange();
                   }
                 }}
-                placeholder="Produto para troca..."
-                className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                placeholder="PRODUTO PARA TROCA..."
+                className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
               <input
                 type="number"

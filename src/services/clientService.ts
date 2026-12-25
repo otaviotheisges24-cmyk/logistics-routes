@@ -91,7 +91,7 @@ function sanitizeExchanges(exchanges: unknown): ExchangeItem[] {
         typeof item.id === 'string' && item.id.trim()
           ? item.id
           : `ex-${Date.now()}-${idx}`,
-      product: String(item.product ?? '').trim(),
+      product: String(item.product ?? '').trim().toUpperCase(),
       quantity: Math.max(1, Number(item.quantity) || 1),
     }))
     .filter((item) => item.product.length > 0);

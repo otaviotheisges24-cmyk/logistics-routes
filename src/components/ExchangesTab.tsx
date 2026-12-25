@@ -7,18 +7,13 @@ import {
   Truck,
   Pencil,
   CheckCircle2,
-  Navigation,
   Package,
   ClipboardCopy,
   Check,
   FileDown,
 } from 'lucide-react';
 import type { Client } from '../types';
-import {
-  buildGoogleMapsUrl,
-  buildWazeUrl,
-  normalizeText,
-} from '../utils/maps';
+import { normalizeText } from '../utils/maps';
 import { generateExchangesPdf } from '../utils/exchangesPdf';
 
 interface ExchangesTabProps {
@@ -82,7 +77,10 @@ export function ExchangesTab({
         if (existing) {
           existing.quantity += item.quantity;
         } else {
-          map.set(key, { label: item.product, quantity: item.quantity });
+          map.set(key, {
+            label: item.product.toUpperCase(),
+            quantity: item.quantity,
+          });
         }
       }
     }
@@ -405,39 +403,19 @@ export function ExchangesTab({
                   </div>
                 )}
 
-                {/* Ações rápidas */}
-                <div className="grid grid-cols-3 gap-2">
-                  <a
-                    href={buildGoogleMapsUrl(client)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-2.5 px-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition"
-                  >
-                    <Navigation className="w-3.5 h-3.5 shrink-0" />
-                    <span>Maps</span>
-                  </a>
-                  <a
-                    href={buildWazeUrl(client)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-2.5 px-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition"
-                  >
-                    <Navigation className="w-3.5 h-3.5 shrink-0" />
-                    <span>Waze</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfirmClearId((prev) =>
-                        prev === client.id ? null : client.id,
-                      )
-                    }
-                    className="py-2.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Concluir</span>
-                  </button>
-                </div>
+                {/* Ação rápida: Concluir troca */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfirmClearId((prev) =>
+                      prev === client.id ? null : client.id,
+                    )
+                  }
+                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Concluir troca</span>
+                </button>
               </article>
             );
           })}

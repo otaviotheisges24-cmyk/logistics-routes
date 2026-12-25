@@ -55,7 +55,7 @@ export function generateExchangesPdf({
       (item) => `
       <tr>
         <td class="check-col"><span class="box"></span></td>
-        <td class="prod-col">${escapeHtml(item.label)}</td>
+        <td class="prod-col">${escapeHtml(item.label.toUpperCase())}</td>
         <td class="qty-col"><strong>${item.quantity}x</strong></td>
       </tr>
     `,
@@ -70,7 +70,7 @@ export function generateExchangesPdf({
           (item) => `
           <tr>
             <td class="check-col"><span class="box"></span></td>
-            <td class="prod-col">${escapeHtml(item.product)}</td>
+            <td class="prod-col">${escapeHtml(item.product.toUpperCase())}</td>
             <td class="qty-col"><strong>${item.quantity}x</strong></td>
           </tr>
         `,
@@ -89,9 +89,8 @@ export function generateExchangesPdf({
         <div class="client-card">
           <div class="client-header">
             <div>
-              <div class="client-name">${idx + 1}. ${escapeHtml(client.name)}</div>
+              <div class="client-name">${idx + 1}. ${escapeHtml(client.name.toUpperCase())}</div>
               ${metaParts ? `<div class="client-meta">${metaParts}</div>` : ''}
-              <div class="client-address">${escapeHtml(client.location)}</div>
             </div>
             <div class="client-badge">${clientQty} ${clientQty === 1 ? 'un.' : 'uns.'}</div>
           </div>
