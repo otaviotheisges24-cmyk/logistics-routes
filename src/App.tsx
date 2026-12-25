@@ -86,6 +86,8 @@ export function App() {
 
   const [routeFilter, setRouteFilter] = useState('');
   const [driverFilter, setDriverFilter] = useState('');
+  const [pageSize, setPageSize] = useState<number>(20);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isRoutesModalOpen, setIsRoutesModalOpen] = useState(false);
@@ -212,6 +214,21 @@ export function App() {
     });
   }, [clients, search, routeFilter, driverFilter]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, routeFilter, driverFilter, pageSize]);
+
+  const totalPages =
+    pageSize > 0 ? Math.max(1, Math.ceil(filteredClients.length / pageSize)) : 1;
+
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
+  const paginatedClients = useMemo(() => {
+    if (pageSize <= 0) return filteredClients;
+    const start = (safeCurrentPage - 1) * pageSize;
+    return filteredClients.slice(start, start + pageSize);
+  }, [filteredClients, pageSize, safeCurrentPage]);
+
   function clearAllFilters() {
     setSearch('');
     setRouteFilter('');
@@ -302,7 +319,6 @@ export function App() {
       driver: client.driver,
       route: client.route,
       salesperson: client.salesperson,
-      photos: client.photos,
       exchanges: [],
     });
     setClients((prev) =>
@@ -740,23 +756,41 @@ export function App() {
                 </div>
               )}
 
-              {/* Contador */}
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  {filteredClients.length}{' '}
-                  {filteredClients.length === 1
-                    ? 'cadastro encontrado'
-                    : 'cadastros encontrados'}
-                </span>
-                {(search || activeFiltersCount > 0) && (
-                  <button
-                    type="button"
-                    onClick={clearAllFilters}
-                    className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+              {/* Contador + Seletor de quantidade por página */}
+              <div className="flex items-center justify-between gap-2 flex-wrap px-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    {filteredClients.length}{' '}
+                    {filteredClients.length === 1
+                      ? 'cadastro'
+                      : 'cadastros'}
+                  </span>
+                  {(search || activeFiltersCount > 0) && (
+                    <button
+                      type="button"
+                      onClick={clearAllFilters}
+                      className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      Limpar filtros
+                    </button>
+                  )}
+                </div>
+
+                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                  <span>Exibir:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    aria-label="Quantidade de clientes por página"
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                   >
-                    Limpar filtros
-                  </button>
-                )}
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                    <option value={0}>Todos</option>
+                  </select>
+                </label>
               </div>
 
               {/* Lista de Clientes / Rotas */}
@@ -791,23 +825,59 @@ export function App() {
                   </button>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {filteredClients.map((client) => {
-                    const stopIdx = routeStopIds.indexOf(client.id);
-                    return (
-                      <ClientCard
-                        key={client.id}
-                        client={client}
-                        canDelete={isAdmin}
-                        stopOrder={stopIdx >= 0 ? stopIdx + 1 : null}
-                        onToggleStop={handleToggleStop}
-                        onEdit={openEditClientModal}
-                        onDelete={handleDeleteClient}
-                        onOpenPhoto={handleOpenPhoto}
-                      />
-                    );
-                  })}
-                </div>
+                <>
+                  <div className="space-y-3">
+                    {paginatedClients.map((client) => {
+                      const stopIdx = routeStopIds.indexOf(client.id);
+                      return (
+                        <ClientCard
+                          key={client.id}
+                          client={client}
+                          canDelete={isAdmin}
+                          stopOrder={stopIdx >= 0 ? stopIdx + 1 : null}
+                          onToggleStop={handleToggleStop}
+                          onEdit={openEditClientModal}
+                          onDelete={handleDeleteClient}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  {/* Paginação */}
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between gap-2 pt-2">
+                      <button
+                        type="button"
+                        disabled={safeCurrentPage <= 1}
+                        onClick={() => {
+                          setCurrentPage((p) => Math.max(1, p - 1));
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs flex items-center gap-1 hover:bg-slate-50 disabled:opacity-40 cursor-pointer transition"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span>Anterior</span>
+                      </button>
+
+                      <span className="text-xs font-semibold text-slate-600">
+                        Página {safeCurrentPage} de {totalPages}
+                      </span>
+
+                      <button
+                        type="button"
+                        disabled={safeCurrentPage >= totalPages}
+                        onClick={() => {
+                          setCurrentPage((p) => Math.min(totalPages, p + 1));
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs flex items-center gap-1 hover:bg-slate-50 disabled:opacity-40 cursor-pointer transition"
+                      >
+                        <span>Próxima</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}
@@ -852,6 +922,7 @@ export function App() {
         salespersonSuggestions={salespersonOptions}
         canManageRoutes={canAccessRoutes}
         onOpenManageRoutes={() => setIsRoutesModalOpen(true)}
+        onOpenPhoto={handleOpenPhoto}
         onClose={() => setIsModalOpen(false)}
         onSave={handleSaveClient}
       />

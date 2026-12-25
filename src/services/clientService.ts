@@ -164,11 +164,15 @@ export function getStorageMode(): StorageMode {
   return isSupabaseConfigured ? 'supabase' : 'local';
 }
 
+// Colunas leves para listagem rápida (sem trafegar fotos em base64 na listagem)
+const LIGHT_CLIENT_COLUMNS =
+  'id, name, location, latitude, longitude, phone, notes, driver, route, salesperson, exchanges, created_at, updated_at';
+
 export async function listClients(): Promise<Client[]> {
   if (supabase) {
     const { data, error } = await supabase
       .from('clients')
-      .select('*')
+      .select(LIGHT_CLIENT_COLUMNS)
       .order('name', { ascending: true });
 
     if (error) {
@@ -180,8 +184,43 @@ export async function listClients(): Promise<Client[]> {
   return readLocalClients().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
+export async function listClientsWithPhotos(): Promise<Client[]> {
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('clients')
+      .select('*')
+      .order('name', { ascending: true });
+
+    if (error) {
+      throw new Error(`Erro ao carregar clientes para backup: ${error.message}`);
+    }
+    return ((data ?? []) as SupabaseClientRow[]).map(mapRowToClient);
+  }
+
+  return readLocalClients().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+export async function getClientPhotos(id: string): Promise<string[]> {
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('clients')
+      .select('photos')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Erro ao carregar fotos do cliente: ${error.message}`);
+    }
+    return sanitizePhotos((data as { photos?: unknown } | null)?.photos);
+  }
+
+  const found = readLocalClients().find((c) => c.id === id);
+  return found ? sanitizePhotos(found.photos) : [];
+}
+
 export async function createClientRecord(input: ClientInput): Promise<Client> {
-  const clean: ClientInput = {
+  const cleanPhotos = sanitizePhotos(input.photos ?? []);
+  const clean = {
     name: input.name.trim().toUpperCase(),
     location: input.location.trim(),
     latitude: input.latitude,
@@ -191,7 +230,7 @@ export async function createClientRecord(input: ClientInput): Promise<Client> {
     driver: input.driver.trim(),
     route: input.route.trim(),
     salesperson: input.salesperson.trim(),
-    photos: sanitizePhotos(input.photos),
+    photos: cleanPhotos,
     exchanges: sanitizeExchanges(input.exchanges),
   };
 
@@ -211,7 +250,7 @@ export async function createClientRecord(input: ClientInput): Promise<Client> {
         photos: clean.photos,
         exchanges: clean.exchanges,
       })
-      .select('*')
+      .select(LIGHT_CLIENT_COLUMNS)
       .single();
 
     if (error) {
@@ -234,7 +273,9 @@ export async function createClientRecord(input: ClientInput): Promise<Client> {
 }
 
 export async function updateClientRecord(id: string, input: ClientInput): Promise<Client> {
-  const clean: ClientInput = {
+  const hasPhotosUpdate = input.photos !== undefined;
+  const cleanPhotos = hasPhotosUpdate ? sanitizePhotos(input.photos) : undefined;
+  const clean = {
     name: input.name.trim().toUpperCase(),
     location: input.location.trim(),
     latitude: input.latitude,
@@ -244,29 +285,32 @@ export async function updateClientRecord(id: string, input: ClientInput): Promis
     driver: input.driver.trim(),
     route: input.route.trim(),
     salesperson: input.salesperson.trim(),
-    photos: sanitizePhotos(input.photos),
     exchanges: sanitizeExchanges(input.exchanges),
   };
 
   if (supabase) {
+    const updatePayload: Record<string, unknown> = {
+      name: clean.name,
+      location: clean.location,
+      latitude: clean.latitude,
+      longitude: clean.longitude,
+      phone: clean.phone || null,
+      notes: clean.notes || null,
+      driver: clean.driver || null,
+      route: clean.route || null,
+      salesperson: clean.salesperson || null,
+      exchanges: clean.exchanges,
+      updated_at: new Date().toISOString(),
+    };
+    if (hasPhotosUpdate) {
+      updatePayload.photos = cleanPhotos;
+    }
+
     const { data, error } = await supabase
       .from('clients')
-      .update({
-        name: clean.name,
-        location: clean.location,
-        latitude: clean.latitude,
-        longitude: clean.longitude,
-        phone: clean.phone || null,
-        notes: clean.notes || null,
-        driver: clean.driver || null,
-        route: clean.route || null,
-        salesperson: clean.salesperson || null,
-        photos: clean.photos,
-        exchanges: clean.exchanges,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq('id', id)
-      .select('*')
+      .select(LIGHT_CLIENT_COLUMNS)
       .single();
 
     if (error) {
@@ -284,6 +328,7 @@ export async function updateClientRecord(id: string, input: ClientInput): Promis
     updated = {
       ...item,
       ...clean,
+      photos: hasPhotosUpdate ? (cleanPhotos ?? []) : item.photos,
       updatedAt: now,
     };
     return updated;

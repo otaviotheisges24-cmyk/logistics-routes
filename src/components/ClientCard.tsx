@@ -11,7 +11,6 @@ import {
   Truck,
   Route,
   Briefcase,
-  Image as ImageIcon,
   PlusCircle,
   CheckCircle2,
   ArrowLeftRight,
@@ -31,7 +30,6 @@ interface ClientCardProps {
   onToggleStop: (client: Client) => void;
   onEdit: (client: Client) => void;
   onDelete: (client: Client) => Promise<void>;
-  onOpenPhoto: (photos: string[], index: number, clientName: string) => void;
 }
 
 export function ClientCard({
@@ -41,7 +39,6 @@ export function ClientCard({
   onToggleStop,
   onEdit,
   onDelete,
-  onOpenPhoto,
 }: ClientCardProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -133,37 +130,6 @@ export function ClientCard({
               <span>GPS exato</span>
             </span>
           )}
-        </div>
-      )}
-
-      {/* Fotos anexadas (até 3) */}
-      {client.photos.length > 0 && (
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>
-              {client.photos.length}{' '}
-              {client.photos.length === 1 ? 'foto anexada' : 'fotos anexadas'}{' '}
-              (toque para ampliar)
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {client.photos.map((photo, index) => (
-              <button
-                key={`${client.id}-photo-${index}`}
-                type="button"
-                onClick={() => onOpenPhoto(client.photos, index, client.name)}
-                className="aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:opacity-90 active:scale-[0.98] transition cursor-pointer"
-              >
-                <img
-                  src={photo}
-                  alt={`Foto ${index + 1} de ${client.name}`}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                />
-              </button>
-            ))}
-          </div>
         </div>
       )}
 

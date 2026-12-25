@@ -17,6 +17,7 @@ import {
   restoreBackupJsonFile,
   type RestoreSummary,
 } from '../services/backupService';
+import { listClientsWithPhotos } from '../services/clientService';
 
 interface BackupModalProps {
   isOpen: boolean;
@@ -47,6 +48,7 @@ export function BackupModal({
   const [lastBackup, setLastBackup] = useState<string | null>(() =>
     getLastBackupDate(),
   );
+  const [exportingJson, setExportingJson] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [restoreResult, setRestoreResult] = useState<RestoreSummary | null>(
     null,
@@ -58,12 +60,22 @@ export function BackupModal({
 
   if (!isOpen) return null;
 
-  function handleDownloadJson() {
+  async function handleDownloadJson() {
     setError('');
-    const savedAt = downloadBackupJson(clients, routes, users);
-    setLastBackup(savedAt);
-    setDownloadSuccess('Backup completo (.json) baixado com sucesso!');
-    window.setTimeout(() => setDownloadSuccess(''), 4000);
+    setExportingJson(true);
+    try {
+      const fullClients = await listClientsWithPhotos();
+      const savedAt = downloadBackupJson(fullClients, routes, users);
+      setLastBackup(savedAt);
+      setDownloadSuccess('Backup completo (.json) com fotos baixado com sucesso!');
+      window.setTimeout(() => setDownloadSuccess(''), 4000);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Erro ao gerar backup completo.',
+      );
+    } finally {
+      setExportingJson(false);
+    }
   }
 
   function handleDownloadCsv() {
@@ -178,11 +190,21 @@ export function BackupModal({
 
             <button
               type="button"
+              disabled={exportingJson}
               onClick={handleDownloadJson}
-              className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition disabled:opacity-60 cursor-pointer"
             >
-              <HardDriveDownload className="w-4 h-4" />
-              <span>Baixar Backup Completo (.json)</span>
+              {exportingJson ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Gerando backup com fotos...</span>
+                </>
+              ) : (
+                <>
+                  <HardDriveDownload className="w-4 h-4" />
+                  <span>Baixar Backup Completo (.json)</span>
+                </>
+              )}
             </button>
 
             <button

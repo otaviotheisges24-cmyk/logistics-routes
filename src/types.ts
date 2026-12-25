@@ -31,7 +31,7 @@ export interface ClientInput {
   driver: string;
   route: string;
   salesperson: string;
-  photos: string[];
+  photos?: string[];
   exchanges: ExchangeItem[];
 }
 

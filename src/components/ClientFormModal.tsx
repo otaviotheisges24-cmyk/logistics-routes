@@ -24,6 +24,7 @@ import {
   reverseGeocode,
 } from '../utils/maps';
 import { compressImageFile, MAX_PHOTOS } from '../utils/photos';
+import { getClientPhotos } from '../services/clientService';
 
 interface ClientFormModalProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ interface ClientFormModalProps {
   salespersonSuggestions: string[];
   canManageRoutes?: boolean;
   onOpenManageRoutes: () => void;
+  onOpenPhoto: (photos: string[], index: number, clientName: string) => void;
   onClose: () => void;
   onSave: (input: ClientInput, editingId?: string) => Promise<void>;
 }
@@ -51,6 +53,7 @@ export function ClientFormModal({
   salespersonSuggestions,
   canManageRoutes = false,
   onOpenManageRoutes,
+  onOpenPhoto,
   onClose,
   onSave,
 }: ClientFormModalProps) {
@@ -70,6 +73,8 @@ export function ClientFormModal({
 
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState('');
+  const [photosFetching, setPhotosFetching] = useState(false);
+  const [photosLoaded, setPhotosLoaded] = useState(true);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [photoError, setPhotoError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -79,6 +84,8 @@ export function ClientFormModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    let cancelled = false;
+
     if (editingClient) {
       setName(editingClient.name.toUpperCase());
       setLocation(editingClient.location);
@@ -89,8 +96,28 @@ export function ClientFormModal({
       setDriver(editingClient.driver);
       setRoute(editingClient.route);
       setSalesperson(editingClient.salesperson);
-      setPhotos(editingClient.photos.slice(0, MAX_PHOTOS));
       setExchanges(editingClient.exchanges ?? []);
+      setPhotos([]);
+      setPhotosLoaded(false);
+      setPhotosFetching(true);
+
+      getClientPhotos(editingClient.id)
+        .then((loaded) => {
+          if (!cancelled) {
+            setPhotos(loaded.slice(0, MAX_PHOTOS));
+            setPhotosLoaded(true);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setPhotoError('Não foi possível carregar as fotos deste cliente.');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setPhotosFetching(false);
+          }
+        });
     } else {
       setName('');
       setLocation('');
@@ -102,6 +129,8 @@ export function ClientFormModal({
       setRoute('');
       setSalesperson(defaultSalespersonName);
       setPhotos([]);
+      setPhotosLoaded(true);
+      setPhotosFetching(false);
       setExchanges([]);
     }
     setExchangeProduct('');
@@ -109,6 +138,10 @@ export function ClientFormModal({
     setGpsError('');
     setPhotoError('');
     setSubmitError('');
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, editingClient, defaultDriverName, defaultSalespersonName]);
 
   if (!isOpen) return null;
@@ -255,7 +288,7 @@ export function ClientFormModal({
           driver: driver.trim(),
           route: route.trim(),
           salesperson: salesperson.trim(),
-          photos: photos.slice(0, MAX_PHOTOS),
+          photos: photosLoaded ? photos.slice(0, MAX_PHOTOS) : undefined,
           exchanges: finalExchanges,
         },
         editingClient?.id,
@@ -537,52 +570,74 @@ export function ClientFormModal({
               className="hidden"
             />
 
-            {photos.length > 0 && (
-              <div className="grid grid-cols-3 gap-2.5">
-                {photos.map((photo, index) => (
-                  <div
-                    key={`${index}-${photo.slice(0, 24)}`}
-                    className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group"
-                  >
-                    <img
-                      src={photo}
-                      alt={`Foto ${index + 1} do cliente`}
-                      className="w-full h-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePhoto(index)}
-                      aria-label={`Remover foto ${index + 1}`}
-                      className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-slate-900/75 hover:bg-red-600 text-white flex items-center justify-center shadow cursor-pointer transition"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
+            {photosFetching ? (
+              <div className="flex items-center justify-center gap-2 py-5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-500">
+                <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                <span>Carregando fotos do cliente...</span>
               </div>
-            )}
-
-            {photos.length < MAX_PHOTOS && (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={photoLoading}
-                className="w-full py-3 px-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/50 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-60 cursor-pointer"
-              >
-                {photoLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                    <span>Processando foto...</span>
-                  </>
-                ) : (
-                  <>
-                    <Camera className="w-4 h-4 text-blue-600" />
-                    <span>
-                      Anexar foto ({photos.length}/{MAX_PHOTOS})
-                    </span>
-                  </>
+            ) : (
+              <>
+                {photos.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {photos.map((photo, index) => (
+                      <div
+                        key={`${index}-${photo.slice(0, 24)}`}
+                        className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenPhoto(
+                              photos,
+                              index,
+                              name.trim() || editingClient?.name || 'Cliente',
+                            )
+                          }
+                          className="w-full h-full block cursor-pointer"
+                          title="Toque para ampliar"
+                        >
+                          <img
+                            src={photo}
+                            alt={`Foto ${index + 1} do cliente`}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePhoto(index)}
+                          aria-label={`Remover foto ${index + 1}`}
+                          className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-slate-900/75 hover:bg-red-600 text-white flex items-center justify-center shadow cursor-pointer transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </button>
+
+                {photos.length < MAX_PHOTOS && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={photoLoading}
+                    className="w-full py-3 px-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/50 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-60 cursor-pointer"
+                  >
+                    {photoLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                        <span>Processando foto...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-4 h-4 text-blue-600" />
+                        <span>
+                          Anexar foto ({photos.length}/{MAX_PHOTOS})
+                        </span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </>
             )}
 
             {photoError && (
