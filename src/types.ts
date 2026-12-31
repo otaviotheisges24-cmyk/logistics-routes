@@ -107,6 +107,7 @@ export interface AuthSession {
   username: string;
   permissions: UserPermissions;
   email?: string;
+  expiresAt: number;
 }
 
 export interface LoginLog {

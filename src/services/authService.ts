@@ -7,7 +7,34 @@ import {
 } from './userService';
 
 const SESSION_STORAGE_KEY = 'rotaclientes_session_v1';
+const SESSION_EXPIRED_FLAG_KEY = 'rotaclientes_session_expired_v1';
 const LOCAL_LOGS_STORAGE_KEY = 'rotaclientes_login_logs_v1';
+
+export const SESSION_DURATION_MS = 60 * 60 * 1000; // 60 minutos
+
+export function isSessionExpired(expiresAt?: number): boolean {
+  return typeof expiresAt !== 'number' || !Number.isFinite(expiresAt) || Date.now() >= expiresAt;
+}
+
+export function consumeSessionExpiredFlag(): boolean {
+  try {
+    const expired = sessionStorage.getItem(SESSION_EXPIRED_FLAG_KEY) === '1';
+    if (expired) {
+      sessionStorage.removeItem(SESSION_EXPIRED_FLAG_KEY);
+    }
+    return expired;
+  } catch {
+    return false;
+  }
+}
+
+function markSessionExpiredFlag(): void {
+  try {
+    sessionStorage.setItem(SESSION_EXPIRED_FLAG_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface SupabaseLoginLogRow {
   id: string;
@@ -86,7 +113,19 @@ export async function restoreSession(): Promise<AuthSession | null> {
 
   try {
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
-    if (!parsed.userId) return null;
+    if (!parsed.userId) {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+
+    // Sessões antigas sem expiresAt ou já vencidas (60 min) são encerradas automaticamente
+    if (isSessionExpired(parsed.expiresAt)) {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      markSessionExpiredFlag();
+      return null;
+    }
+
+    const expiresAt = parsed.expiresAt as number;
 
     if (isSupabaseConfigured && supabase) {
       const { data, error } = await supabase.rpc('get_app_user_by_id', {
@@ -113,6 +152,7 @@ export async function restoreSession(): Promise<AuthSession | null> {
           user.permissions,
           user.username,
         ),
+        expiresAt,
       };
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(freshSession));
       return freshSession;
@@ -133,8 +173,10 @@ export async function restoreSession(): Promise<AuthSession | null> {
       driverName: matched.name,
       username: matched.username,
       permissions: matched.permissions,
+      expiresAt,
     };
   } catch {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
     return null;
   }
 }
@@ -182,6 +224,7 @@ export async function signInWithCredentials(
         matched.permissions,
         matched.username,
       ),
+      expiresAt: Date.now() + SESSION_DURATION_MS,
     };
 
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
@@ -242,6 +285,7 @@ export async function signInWithCredentials(
     driverName: matched.name,
     username: matched.username,
     permissions: matched.permissions,
+    expiresAt: Date.now() + SESSION_DURATION_MS,
   };
 
   localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));

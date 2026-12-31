@@ -7,6 +7,7 @@ import {
   Cloud,
   HardDrive,
   ShieldCheck,
+  Clock,
 } from 'lucide-react';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { signInWithCredentials } from '../services/authService';
@@ -16,9 +17,10 @@ import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 interface LoginScreenProps {
   onLoginSuccess: (session: AuthSession) => void;
+  notice?: string;
 }
 
-export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
+export function LoginScreen({ onLoginSuccess, notice }: LoginScreenProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -126,6 +128,13 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               />
             </div>
           </div>
+
+          {notice && !error && (
+            <div className="rounded-2xl bg-amber-500/15 border border-amber-400/30 px-4 py-3 flex items-start gap-2.5 type-meta text-amber-200 font-medium">
+              <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>{notice}</span>
+            </div>
+          )}
 
           {error && (
             <div className="rounded-2xl bg-red-500/15 border border-red-400/30 px-4 py-2 type-body text-red-200 font-medium">

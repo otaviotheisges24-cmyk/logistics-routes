@@ -22,7 +22,12 @@ import type {
   ClientInput,
   DeliveryRoute,
 } from './types';
-import { restoreSession, signOut } from './services/authService';
+import {
+  consumeSessionExpiredFlag,
+  isSessionExpired,
+  restoreSession,
+  signOut,
+} from './services/authService';
 import {
   createClientRecord,
   deleteClientRecord,
@@ -75,6 +80,7 @@ function uniqueSorted(values: string[]): string[] {
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState('');
   const [activeTab, setActiveTab] = useState<AppTab>('clients');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
@@ -172,6 +178,11 @@ export function App() {
     restoreSession()
       .then((restored) => {
         setSession(restored);
+        if (!restored && consumeSessionExpiredFlag()) {
+          setSessionExpiredNotice(
+            'Sua sessão expirou após 60 minutos. Faça login novamente por segurança.',
+          );
+        }
       })
       .finally(() => {
         setCheckingAuth(false);
@@ -184,7 +195,53 @@ export function App() {
     }
   }, [session, loadData]);
 
+  // Expiração automática de sessão após 60 minutos (funciona também ao retomar do celular em segundo plano)
+  useEffect(() => {
+    if (!session) return;
+
+    const expireNow = () => {
+      void signOut();
+      setSession(null);
+      setClients([]);
+      setUsers([]);
+      setRouteStopIds([]);
+      setActiveTab('clients');
+      setSessionExpiredNotice(
+        'Sua sessão expirou após 60 minutos. Faça login novamente por segurança.',
+      );
+    };
+
+    const checkExpiration = () => {
+      if (isSessionExpired(session.expiresAt)) {
+        expireNow();
+      }
+    };
+
+    const remainingMs = session.expiresAt - Date.now();
+    if (remainingMs <= 0) {
+      expireNow();
+      return;
+    }
+
+    const timerId = window.setTimeout(expireNow, remainingMs);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkExpiration();
+      }
+    };
+
+    window.addEventListener('focus', checkExpiration);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearTimeout(timerId);
+      window.removeEventListener('focus', checkExpiration);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [session]);
+
   function handleLoginSuccess(newSession: AuthSession) {
+    setSessionExpiredNotice('');
     setSession(newSession);
     setActiveTab('clients');
   }
@@ -416,6 +473,7 @@ export function App() {
 
   async function handleLogout() {
     await signOut();
+    setSessionExpiredNotice('');
     setSession(null);
     setClients([]);
     setUsers([]);
@@ -456,7 +514,12 @@ export function App() {
   }
 
   if (!session) {
-    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <LoginScreen
+        onLoginSuccess={handleLoginSuccess}
+        notice={sessionExpiredNotice}
+      />
+    );
   }
 
   const effectiveTab: AppTab =
