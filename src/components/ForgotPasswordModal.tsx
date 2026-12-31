@@ -8,12 +8,17 @@ import {
   CheckCircle2,
   ShieldCheck,
   ArrowLeft,
+  Smartphone,
 } from 'lucide-react';
 import {
   requestPasswordResetCode,
   resetPasswordWithCode,
   verifyPasswordResetCode,
 } from '../services/authService';
+import {
+  changeAdminPasswordWithTotp,
+  getAdminTotpStatus,
+} from '../services/totpService';
 
 interface ForgotPasswordModalProps {
   isOpen: boolean;
@@ -32,6 +37,8 @@ export function ForgotPasswordModal({
   const [username, setUsername] = useState(initialUsername);
   const [maskedEmail, setMaskedEmail] = useState('');
   const [code, setCode] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [requiresTotp, setRequiresTotp] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -44,6 +51,8 @@ export function ForgotPasswordModal({
       setUsername(initialUsername);
       setMaskedEmail('');
       setCode('');
+      setTotpCode('');
+      setRequiresTotp(false);
       setNewPassword('');
       setConfirmPassword('');
       setError('');
@@ -78,6 +87,15 @@ export function ForgotPasswordModal({
     setLoading(true);
     try {
       await verifyPasswordResetCode(username, code);
+      if (username.trim().toLowerCase() === 'admin') {
+        const status = await getAdminTotpStatus().catch(() => ({
+          enabled: false,
+        }));
+        setRequiresTotp(status.enabled);
+      } else {
+        setRequiresTotp(false);
+      }
+      setTotpCode('');
       setStep('reset');
     } catch (err) {
       setError(
@@ -100,10 +118,20 @@ export function ForgotPasswordModal({
       setError('A confirmação de senha não confere.');
       return;
     }
+    if (requiresTotp && totpCode.trim().length !== 6) {
+      setError(
+        'Digite o código de 6 dígitos do Google Authenticator para alterar a senha do admin.',
+      );
+      return;
+    }
 
     setLoading(true);
     try {
-      await resetPasswordWithCode(username, code, newPassword);
+      if (requiresTotp) {
+        await changeAdminPasswordWithTotp(newPassword, totpCode, code);
+      } else {
+        await resetPasswordWithCode(username, code, newPassword);
+      }
       setStep('done');
     } catch (err) {
       setError(
@@ -206,6 +234,32 @@ export function ForgotPasswordModal({
               </div>
             </div>
 
+            {requiresTotp && (
+              <div className="rounded-2xl bg-blue-50 border border-blue-200 p-3.5 space-y-2">
+                <label
+                  htmlFor="recover-totp-code"
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-900"
+                >
+                  <Smartphone className="w-4 h-4 text-blue-600" />
+                  <span>Código do Google Authenticator (6 dígitos)</span>
+                </label>
+                <input
+                  id="recover-totp-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  value={totpCode}
+                  onChange={(e) =>
+                    setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                  }
+                  placeholder="000000"
+                  className="w-full px-4 py-3 rounded-xl border border-blue-300 bg-white text-slate-900 text-center text-xl font-mono font-bold tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+            )}
+
             {error && (
               <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">
                 {error}
@@ -259,6 +313,32 @@ export function ForgotPasswordModal({
                 className="w-full px-4 py-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-center text-2xl font-mono font-bold tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
               />
             </div>
+
+            {requiresTotp && (
+              <div className="rounded-2xl bg-blue-50 border border-blue-200 p-3.5 space-y-2">
+                <label
+                  htmlFor="recover-totp-code"
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-900"
+                >
+                  <Smartphone className="w-4 h-4 text-blue-600" />
+                  <span>Código do Google Authenticator (6 dígitos)</span>
+                </label>
+                <input
+                  id="recover-totp-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  value={totpCode}
+                  onChange={(e) =>
+                    setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                  }
+                  placeholder="000000"
+                  className="w-full px-4 py-3 rounded-xl border border-blue-300 bg-white text-slate-900 text-center text-xl font-mono font-bold tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+            )}
 
             {error && (
               <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">
@@ -352,6 +432,32 @@ export function ForgotPasswordModal({
                 />
               </div>
             </div>
+
+            {requiresTotp && (
+              <div className="rounded-2xl bg-blue-50 border border-blue-200 p-3.5 space-y-2">
+                <label
+                  htmlFor="recover-totp-code"
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-900"
+                >
+                  <Smartphone className="w-4 h-4 text-blue-600" />
+                  <span>Código do Google Authenticator (6 dígitos)</span>
+                </label>
+                <input
+                  id="recover-totp-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  value={totpCode}
+                  onChange={(e) =>
+                    setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                  }
+                  placeholder="000000"
+                  className="w-full px-4 py-3 rounded-xl border border-blue-300 bg-white text-slate-900 text-center text-xl font-mono font-bold tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+            )}
 
             {error && (
               <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">

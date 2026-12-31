@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   UserPlus,
   Pencil,
@@ -18,6 +18,7 @@ import {
   Phone,
   Gift,
   Users as UsersIcon,
+  Smartphone,
 } from 'lucide-react';
 import type { AppUser, AppUserInput, UserPermissions, UserRole } from '../types';
 import {
@@ -25,6 +26,11 @@ import {
   DEFAULT_NON_ADMIN_PERMISSIONS,
   getRoleLabel,
 } from '../services/userService';
+import {
+  changeAdminPasswordWithTotp,
+  getAdminTotpStatus,
+} from '../services/totpService';
+import { AdminTotpModal } from './AdminTotpModal';
 import { formatPhoneBR } from '../utils/maps';
 
 interface UsersTabProps {
@@ -84,6 +90,26 @@ export function UsersTab({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const [adminTotpEnabled, setAdminTotpEnabled] = useState(false);
+  const [isTotpModalOpen, setIsTotpModalOpen] = useState(false);
+  const [adminTotpCode, setAdminTotpCode] = useState('');
+
+  useEffect(() => {
+    getAdminTotpStatus()
+      .then((res) => setAdminTotpEnabled(res.enabled))
+      .catch(() => {
+        // ignore if offline/local
+      });
+  }, []);
+
+  const currentUser = users.find((u) => u.id === currentUserId);
+  const isCurrentMasterAdmin =
+    currentUser?.username.toLowerCase() === 'admin';
+  const isEditingMasterAdmin =
+    editingUser?.username.toLowerCase() === 'admin';
+  const needsAdminTotpForPassword =
+    isEditingMasterAdmin && adminTotpEnabled && password.trim().length > 0;
+
   function openNewModal() {
     setEditingUser(null);
     setModalTab('details');
@@ -110,6 +136,7 @@ export function UsersTab({
     setRole(user.role);
     setActive(user.active);
     setPermissions({ ...user.permissions });
+    setAdminTotpCode('');
     setFormError('');
     setIsFormOpen(true);
   }
@@ -133,6 +160,7 @@ export function UsersTab({
     setRole(user.role);
     setActive(user.active);
     setPermissions({ ...user.permissions });
+    setAdminTotpCode('');
     setFormError('');
     setIsFormOpen(true);
   }
@@ -218,15 +246,30 @@ export function UsersTab({
       return;
     }
 
+    if (needsAdminTotpForPassword && adminTotpCode.trim().length !== 6) {
+      setModalTab('details');
+      setFormError(
+        'Digite o código de 6 dígitos do Google Authenticator para alterar a senha do admin.',
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       const isMasterAdmin = username.trim().toLowerCase() === 'admin';
+
+      if (needsAdminTotpForPassword) {
+        await changeAdminPasswordWithTotp(password.trim(), adminTotpCode.trim());
+      }
+
       const payload: AppUserInput = {
         name,
         username,
         email,
         phone,
-        password: password.trim() || undefined,
+        password: needsAdminTotpForPassword
+          ? undefined
+          : password.trim() || undefined,
         role,
         active,
         permissions: isMasterAdmin ? { ...ALL_PERMISSIONS_TRUE } : permissions,
@@ -236,6 +279,7 @@ export function UsersTab({
       } else {
         await onCreateUser(payload);
       }
+      setAdminTotpCode('');
       setIsFormOpen(false);
     } catch (err) {
       setFormError(
@@ -287,23 +331,40 @@ export function UsersTab({
   return (
     <div className="space-y-4">
       {/* Cabeçalho da Aba Usuários */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h2 className="type-heading text-white">Gerenciar Usuários</h2>
           <p className="type-meta text-slate-400">
             Senhas protegidas com criptografia bcrypt (LGPD)
           </p>
         </div>
-        {canCreateUser && (
-          <button
-            type="button"
-            onClick={openNewModal}
-            className="shrink-0 h-10 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white type-meta font-semibold shadow-lg shadow-blue-600/25 inline-flex items-center gap-2 cursor-pointer transition"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Novo usuário</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {isCurrentMasterAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsTotpModalOpen(true)}
+              className={`shrink-0 h-10 px-3.5 rounded-2xl border type-meta font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                adminTotpEnabled
+                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/35 text-emerald-200'
+                  : 'bg-white/8 hover:bg-white/15 border-white/15 text-slate-200'
+              }`}
+              title="Configurar Google Authenticator para proteger a senha do admin"
+            >
+              <Smartphone className="w-4 h-4" />
+              <span>{adminTotpEnabled ? '2FA Ativo' : 'Authenticator'}</span>
+            </button>
+          )}
+          {canCreateUser && (
+            <button
+              type="button"
+              onClick={openNewModal}
+              className="shrink-0 h-10 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white type-meta font-semibold shadow-lg shadow-blue-600/25 inline-flex items-center gap-2 cursor-pointer transition"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Novo usuário</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {listError && (
@@ -668,6 +729,37 @@ export function UsersTab({
                     </div>
                   </div>
 
+                  {/* Código do Google Authenticator obrigatório ao alterar senha do admin */}
+                  {needsAdminTotpForPassword && (
+                    <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-2">
+                      <label
+                        htmlFor="admin-totp-code"
+                        className="flex items-center gap-1.5 text-xs font-bold text-emerald-900"
+                      >
+                        <Smartphone className="w-4 h-4 text-emerald-600" />
+                        <span>
+                          Código do Google Authenticator (obrigatório)
+                        </span>
+                      </label>
+                      <input
+                        id="admin-totp-code"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        required
+                        value={adminTotpCode}
+                        onChange={(e) =>
+                          setAdminTotpCode(
+                            e.target.value.replace(/\D/g, '').slice(0, 6),
+                          )
+                        }
+                        placeholder="000000"
+                        className="w-full px-4 py-3 rounded-xl border border-emerald-300 bg-white text-slate-900 text-center text-xl font-mono font-bold tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      />
+                    </div>
+                  )}
+
                   {/* E-mail e Telefone para recuperação de senha */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -991,6 +1083,12 @@ export function UsersTab({
           </div>
         </div>
       )}
+      <AdminTotpModal
+        isOpen={isTotpModalOpen}
+        enabled={adminTotpEnabled}
+        onStatusChange={setAdminTotpEnabled}
+        onClose={() => setIsTotpModalOpen(false)}
+      />
     </div>
   );
 }
