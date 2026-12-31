@@ -38,9 +38,9 @@ export function RouteBuilderBar({
 
   return (
     <>
-      {/* Barra inferior de vidro */}
-      <div className="fixed bottom-0 inset-x-0 z-40 glass-header border-t border-white/15 border-b-0 text-white shadow-2xl">
-        <div className="max-w-2xl mx-auto p-4 flex items-center justify-between gap-2">
+      {/* Barra inferior de vidro (acima da pílula flutuante no celular) */}
+      <div className="fixed bottom-20 left-3 right-3 rounded-2xl lg:rounded-none lg:bottom-0 lg:inset-x-0 z-30 glass-header border border-white/15 lg:border-x-0 lg:border-b-0 text-white shadow-2xl">
+        <div className="max-w-2xl mx-auto p-3 lg:p-4 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setExpanded(true)}

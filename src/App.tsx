@@ -55,6 +55,7 @@ import { ClientFormModal } from './components/ClientFormModal';
 import { UsersTab } from './components/UsersTab';
 import { RouteBuilderBar } from './components/RouteBuilderBar';
 import { LeftSidebar, type AppTab } from './components/LeftSidebar';
+import { BottomNavPill } from './components/BottomNavPill';
 import { RoutesModal } from './components/RoutesModal';
 import { RoutesTab } from './components/RoutesTab';
 import { DriversTab } from './components/DriversTab';
@@ -596,7 +597,7 @@ export function App() {
       <div
         className={`relative z-10 min-h-dvh transition-[padding] duration-200 ease-out ${
           sidebarOpen ? 'lg:pl-80' : 'lg:pl-0'
-        } ${showBottomRouteBar ? 'pb-40' : 'pb-24'}`}
+        } ${showBottomRouteBar ? 'pb-52 lg:pb-40' : 'pb-36 lg:pb-24'}`}
       >
         {/* Cabeçalho de vidro fixo */}
         <header className="sticky top-0 z-30 glass-header text-white">
@@ -1015,8 +1016,10 @@ export function App() {
         <button
           type="button"
           onClick={openNewClientModal}
-          className={`fixed right-5 z-30 h-14 px-5 rounded-full active:scale-95 text-white font-semibold text-base shadow-xl flex items-center gap-2 transition-all cursor-pointer ${
-            showBottomRouteBar ? 'bottom-20' : 'bottom-5'
+          className={`fixed right-4 lg:right-5 z-30 h-12 lg:h-14 px-4 lg:px-5 rounded-full active:scale-95 text-white font-semibold type-body lg:text-base shadow-xl flex items-center gap-2 transition-all cursor-pointer ${
+            showBottomRouteBar
+              ? 'bottom-40 lg:bottom-20'
+              : 'bottom-24 lg:bottom-5'
           } ${fabClass}`}
         >
           <Plus className="w-5 h-5" />
@@ -1033,6 +1036,17 @@ export function App() {
           onClearStops={handleClearStops}
         />
       )}
+
+      {/* Pílula flutuante inferior (somente ícones, foco no polegar no celular) */}
+      <BottomNavPill
+        activeTab={effectiveTab}
+        onSelectTab={setActiveTab}
+        exchangesCount={exchangesCount}
+        canAccessRoutes={canAccessRoutes}
+        canAccessDrivers={canAccessDrivers}
+        canAccessUsers={canAccessUsers}
+        isAdmin={isAdmin}
+      />
 
       {/* Modal de Cadastro / Edição */}
       <ClientFormModal
