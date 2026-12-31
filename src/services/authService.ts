@@ -9,8 +9,53 @@ import {
 const SESSION_STORAGE_KEY = 'rotaclientes_session_v1';
 const SESSION_EXPIRED_FLAG_KEY = 'rotaclientes_session_expired_v1';
 const LOCAL_LOGS_STORAGE_KEY = 'rotaclientes_login_logs_v1';
+const LOGIN_LOCKOUT_KEY = 'rotaclientes_login_lockout_v1';
 
 export const SESSION_DURATION_MS = 60 * 60 * 1000; // 60 minutos
+export const MAX_LOGIN_ATTEMPTS = 5;
+export const LOGIN_LOCKOUT_MS = 5 * 60 * 1000; // 5 minutos
+
+export class LoginAuthError extends Error {
+  blockedUntil?: number;
+  attemptsRemaining?: number;
+
+  constructor(
+    message: string,
+    opts?: { blockedUntil?: number; attemptsRemaining?: number },
+  ) {
+    super(message);
+    this.name = 'LoginAuthError';
+    this.blockedUntil = opts?.blockedUntil;
+    this.attemptsRemaining = opts?.attemptsRemaining;
+  }
+}
+
+export function getStoredLoginBlockedUntil(): number | null {
+  try {
+    const raw = localStorage.getItem(LOGIN_LOCKOUT_KEY);
+    if (!raw) return null;
+    const until = Number(raw);
+    if (!Number.isFinite(until) || Date.now() >= until) {
+      localStorage.removeItem(LOGIN_LOCKOUT_KEY);
+      return null;
+    }
+    return until;
+  } catch {
+    return null;
+  }
+}
+
+function setStoredLoginBlockedUntil(until: number | null): void {
+  try {
+    if (until && until > Date.now()) {
+      localStorage.setItem(LOGIN_LOCKOUT_KEY, String(until));
+    } else {
+      localStorage.removeItem(LOGIN_LOCKOUT_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function isSessionExpired(expiresAt?: number): boolean {
   return typeof expiresAt !== 'number' || !Number.isFinite(expiresAt) || Date.now() >= expiresAt;
@@ -206,11 +251,21 @@ export async function signInWithCredentials(
     const payload = (await response.json().catch(() => ({}))) as {
       user?: SupabaseSafeUserRow;
       error?: string;
+      blockedUntil?: number;
+      attemptsRemaining?: number;
     };
 
     if (!response.ok || !payload.user) {
-      throw new Error(payload.error || 'Login ou senha incorretos.');
+      if (payload.blockedUntil) {
+        setStoredLoginBlockedUntil(payload.blockedUntil);
+      }
+      throw new LoginAuthError(payload.error || 'Login ou senha incorretos.', {
+        blockedUntil: payload.blockedUntil,
+        attemptsRemaining: payload.attemptsRemaining,
+      });
     }
+
+    setStoredLoginBlockedUntil(null);
 
     const matched = payload.user;
     const session: AuthSession = {
@@ -229,6 +284,14 @@ export async function signInWithCredentials(
 
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
     return session;
+  }
+
+  const existingBlockedUntil = getStoredLoginBlockedUntil();
+  if (existingBlockedUntil) {
+    throw new LoginAuthError(
+      'Acesso temporariamente bloqueado por excesso de tentativas. Aguarde 5 minutos.',
+      { blockedUntil: existingBlockedUntil, attemptsRemaining: 0 },
+    );
   }
 
   const users = await readLocalStoredUsers();
@@ -250,7 +313,32 @@ export async function signInWithCredentials(
       success: false,
       failureReason: 'Login ou senha incorretos',
     });
-    throw new Error('Login ou senha incorretos.');
+
+    const recentLocalLogs = await listLoginLogs(30);
+    const windowStart = Date.now() - LOGIN_LOCKOUT_MS;
+    let consecutiveFails = 0;
+    for (const log of recentLocalLogs) {
+      if (new Date(log.loggedAt).getTime() < windowStart) break;
+      if (log.success) break;
+      consecutiveFails += 1;
+    }
+
+    if (consecutiveFails >= MAX_LOGIN_ATTEMPTS) {
+      const blockedUntil = Date.now() + LOGIN_LOCKOUT_MS;
+      setStoredLoginBlockedUntil(blockedUntil);
+      throw new LoginAuthError(
+        'Limite de 5 tentativas atingido. Acesso bloqueado por 5 minutos.',
+        { blockedUntil, attemptsRemaining: 0 },
+      );
+    }
+
+    const remaining = MAX_LOGIN_ATTEMPTS - consecutiveFails;
+    throw new LoginAuthError(
+      `Login ou senha incorretos. Restam ${remaining} ${
+        remaining === 1 ? 'tentativa' : 'tentativas'
+      } antes do bloqueio de 5 minutos.`,
+      { attemptsRemaining: remaining },
+    );
   }
 
   if (!matched.active) {
@@ -266,6 +354,8 @@ export async function signInWithCredentials(
     });
     throw new Error('Este login está desativado. Contate o administrador.');
   }
+
+  setStoredLoginBlockedUntil(null);
 
   appendLocalLoginLog({
     userId: matched.id,
