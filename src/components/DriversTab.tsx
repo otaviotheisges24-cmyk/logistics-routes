@@ -4,40 +4,47 @@ import {
   UserPlus,
   CheckCircle2,
   Ban,
+  Trash2,
+  Pencil,
 } from 'lucide-react';
 import type { AppUser, Client } from '../types';
 
 interface DriversTabProps {
   driverUsers: AppUser[];
   clients: Client[];
-  isAdmin: boolean;
+  canCreateDriver: boolean;
+  canEditDriver: boolean;
+  canDeleteDriver: boolean;
   onManageUsers: () => void;
+  onDeleteDriver: (id: string) => Promise<void>;
   onFilterByDriver: (driverName: string) => void;
 }
 
 export function DriversTab({
   driverUsers,
   clients,
-  isAdmin,
+  canCreateDriver,
+  canEditDriver,
+  canDeleteDriver,
   onManageUsers,
+  onDeleteDriver,
   onFilterByDriver,
 }: DriversTabProps) {
   return (
     <div className="space-y-4">
-      {/* Cabeçalho da Tela de Motoristas */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Motoristas</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="type-heading text-white">Motoristas</h2>
+          <p className="type-meta text-slate-400">
             Vinculados automaticamente aos usuários com perfil Motorista
           </p>
         </div>
 
-        {isAdmin && (
+        {canCreateDriver && (
           <button
             type="button"
             onClick={onManageUsers}
-            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold shadow-sm cursor-pointer transition"
+            className="shrink-0 h-10 px-4 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white type-meta font-semibold shadow-lg shadow-sky-600/25 inline-flex items-center gap-2 cursor-pointer transition"
           >
             <UserPlus className="w-4 h-4" />
             <span>Novo motorista</span>
@@ -45,28 +52,27 @@ export function DriversTab({
         )}
       </div>
 
-      {/* Lista automática de Motoristas vindos de Usuários */}
-      <div className="space-y-2.5">
+      <div className="space-y-4">
         {driverUsers.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto">
+          <div className="glass-card rounded-3xl p-8 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/25 text-sky-400 flex items-center justify-center mx-auto">
               <Truck className="w-6 h-6" />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-800">
+            <div className="space-y-1">
+              <h3 className="type-heading text-white">
                 Nenhum motorista cadastrado
               </h3>
-              <p className="text-sm text-slate-500 mt-1">
-                {isAdmin
+              <p className="type-body text-slate-400">
+                {canCreateDriver
                   ? 'Cadastre um usuário com perfil Motorista na aba Usuários para aparecer aqui automaticamente.'
                   : 'Peça ao administrador para cadastrar um usuário com perfil Motorista.'}
               </p>
             </div>
-            {isAdmin && (
+            {canCreateDriver && (
               <button
                 type="button"
                 onClick={onManageUsers}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-2 h-12 px-6 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-semibold type-body shadow-lg shadow-sky-600/25 cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>Ir para Usuários</span>
@@ -82,27 +88,25 @@ export function DriversTab({
             return (
               <article
                 key={driver.id}
-                className={`bg-white rounded-2xl border shadow-sm p-4 transition ${
-                  driver.active
-                    ? 'border-slate-200/90'
-                    : 'border-slate-200 bg-slate-50/70 opacity-75'
+                className={`glass-card rounded-3xl p-4 transition ${
+                  driver.active ? '' : 'opacity-65'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl bg-sky-500/20 border border-sky-400/30 text-sky-300 flex items-center justify-center shrink-0">
                       <Truck className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-base font-bold text-slate-900 truncate">
+                        <h3 className="type-heading text-white truncate">
                           {driver.name}
                         </h3>
                         <span
-                          className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                          className={`inline-flex items-center gap-1 type-meta font-medium px-2 py-0.5 rounded-full ${
                             driver.active
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-slate-200 text-slate-600'
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                              : 'bg-white/10 text-slate-400'
                           }`}
                         >
                           {driver.active ? (
@@ -118,7 +122,7 @@ export function DriversTab({
                           )}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="type-meta text-slate-400">
                         @{driver.username} • {clientsCount}{' '}
                         {clientsCount === 1
                           ? 'cliente vinculado'
@@ -127,15 +131,39 @@ export function DriversTab({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onFilterByDriver(driver.name)}
-                    title="Ver clientes deste motorista"
-                    className="shrink-0 px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-                  >
-                    <span>Ver</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onFilterByDriver(driver.name)}
+                      title="Ver clientes deste motorista"
+                      className="h-8 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 type-meta font-semibold flex items-center gap-1 transition cursor-pointer"
+                    >
+                      <span>Ver</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    {canEditDriver && (
+                      <button
+                        type="button"
+                        onClick={onManageUsers}
+                        title={`Editar ${driver.name}`}
+                        aria-label={`Editar ${driver.name}`}
+                        className="w-8 h-8 rounded-xl text-slate-400 hover:text-blue-300 hover:bg-blue-500/15 flex items-center justify-center transition cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    )}
+                    {canDeleteDriver && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteDriver(driver.id)}
+                        title={`Excluir ${driver.name}`}
+                        aria-label={`Excluir ${driver.name}`}
+                        className="w-8 h-8 rounded-xl text-slate-400 hover:text-red-300 hover:bg-red-500/15 flex items-center justify-center transition cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );

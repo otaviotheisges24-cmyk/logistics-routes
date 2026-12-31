@@ -73,9 +73,10 @@ export function LgpdModal({ isOpen, onClose }: LgpdModalProps) {
                 Todo tráfego é criptografado via HTTPS/TLS. As senhas de acesso
                 são protegidas por criptografia irreversível (hash{' '}
                 <strong>bcrypt</strong>) no servidor — nem mesmo o
-                administrador consegue visualizar senhas em texto claro. O
-                acesso às áreas do sistema é restrito por perfil e permissões
-                individuais.
+                administrador consegue visualizar senhas em texto claro. Todos
+                os acessos (usuário, data/hora, endereço IP e status) são
+                registrados em log imutável de auditoria para segurança e
+                conformidade legal.
               </p>
             </div>
           </div>

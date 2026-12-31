@@ -17,6 +17,7 @@ interface SupabaseClientRow {
   salesperson: string | null;
   photos: string[] | null;
   exchanges: ExchangeItem[] | null;
+  bonus: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -35,6 +36,7 @@ const SAMPLE_CLIENTS: Client[] = [
     salesperson: 'Marcos Oliveira',
     photos: [],
     exchanges: [],
+    bonus: '',
     createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
     updatedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
   },
@@ -51,6 +53,7 @@ const SAMPLE_CLIENTS: Client[] = [
     salesperson: 'Ana Paula',
     photos: [],
     exchanges: [],
+    bonus: '',
     createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
     updatedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
   },
@@ -67,6 +70,7 @@ const SAMPLE_CLIENTS: Client[] = [
     salesperson: 'Marcos Oliveira',
     photos: [],
     exchanges: [],
+    bonus: '',
     createdAt: new Date(Date.now() - 86400000).toISOString(),
     updatedAt: new Date(Date.now() - 86400000).toISOString(),
   },
@@ -112,6 +116,7 @@ function normalizeLocalClient(raw: Partial<Client>): Client {
     salesperson: raw.salesperson ?? '',
     photos: sanitizePhotos(raw.photos),
     exchanges: sanitizeExchanges(raw.exchanges),
+    bonus: String(raw.bonus ?? ''),
     createdAt: raw.createdAt ?? now,
     updatedAt: raw.updatedAt ?? now,
   };
@@ -131,6 +136,7 @@ function mapRowToClient(row: SupabaseClientRow): Client {
     salesperson: row.salesperson ?? '',
     photos: sanitizePhotos(row.photos),
     exchanges: sanitizeExchanges(row.exchanges),
+    bonus: row.bonus ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -166,7 +172,7 @@ export function getStorageMode(): StorageMode {
 
 // Colunas leves para listagem rápida (sem trafegar fotos em base64 na listagem)
 const LIGHT_CLIENT_COLUMNS =
-  'id, name, location, latitude, longitude, phone, notes, driver, route, salesperson, exchanges, created_at, updated_at';
+  'id, name, location, latitude, longitude, phone, notes, driver, route, salesperson, exchanges, bonus, created_at, updated_at';
 
 export async function listClients(): Promise<Client[]> {
   if (supabase) {
@@ -232,6 +238,7 @@ export async function createClientRecord(input: ClientInput): Promise<Client> {
     salesperson: input.salesperson.trim(),
     photos: cleanPhotos,
     exchanges: sanitizeExchanges(input.exchanges),
+    bonus: input.bonus.trim().toUpperCase(),
   };
 
   if (supabase) {
@@ -249,6 +256,7 @@ export async function createClientRecord(input: ClientInput): Promise<Client> {
         salesperson: clean.salesperson || null,
         photos: clean.photos,
         exchanges: clean.exchanges,
+        bonus: clean.bonus || null,
       })
       .select(LIGHT_CLIENT_COLUMNS)
       .single();
@@ -286,6 +294,7 @@ export async function updateClientRecord(id: string, input: ClientInput): Promis
     route: input.route.trim(),
     salesperson: input.salesperson.trim(),
     exchanges: sanitizeExchanges(input.exchanges),
+    bonus: input.bonus.trim().toUpperCase(),
   };
 
   if (supabase) {
@@ -300,6 +309,7 @@ export async function updateClientRecord(id: string, input: ClientInput): Promis
       route: clean.route || null,
       salesperson: clean.salesperson || null,
       exchanges: clean.exchanges,
+      bonus: clean.bonus || null,
       updated_at: new Date().toISOString(),
     };
     if (hasPhotosUpdate) {

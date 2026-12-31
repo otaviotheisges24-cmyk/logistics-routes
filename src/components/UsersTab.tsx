@@ -16,14 +16,23 @@ import {
   Lock,
   Mail,
   Phone,
+  Gift,
+  Users as UsersIcon,
 } from 'lucide-react';
-import type { AppUser, AppUserInput, UserRole } from '../types';
-import { getRoleLabel } from '../services/userService';
+import type { AppUser, AppUserInput, UserPermissions, UserRole } from '../types';
+import {
+  ALL_PERMISSIONS_TRUE,
+  DEFAULT_NON_ADMIN_PERMISSIONS,
+  getRoleLabel,
+} from '../services/userService';
 import { formatPhoneBR } from '../utils/maps';
 
 interface UsersTabProps {
   users: AppUser[];
   currentUserId: string;
+  canCreateUser: boolean;
+  canEditUser: boolean;
+  canDeleteUser: boolean;
   onCreateUser: (input: AppUserInput) => Promise<void>;
   onUpdateUser: (id: string, input: AppUserInput) => Promise<void>;
   onDeleteUser: (id: string) => Promise<void>;
@@ -32,9 +41,9 @@ interface UsersTabProps {
 type UserModalTab = 'details' | 'permissions';
 
 const ROLE_STYLES: Record<UserRole, string> = {
-  admin: 'bg-blue-50 text-blue-700 border-blue-200',
-  driver: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  salesperson: 'bg-violet-50 text-violet-700 border-violet-200',
+  admin: 'bg-blue-500/20 text-blue-200 border-blue-400/30',
+  driver: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/30',
+  salesperson: 'bg-violet-500/20 text-violet-200 border-violet-400/30',
 };
 
 function RoleIcon({ role }: { role: UserRole }) {
@@ -46,6 +55,9 @@ function RoleIcon({ role }: { role: UserRole }) {
 export function UsersTab({
   users,
   currentUserId,
+  canCreateUser,
+  canEditUser,
+  canDeleteUser,
   onCreateUser,
   onUpdateUser,
   onDeleteUser,
@@ -61,8 +73,9 @@ export function UsersTab({
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('driver');
   const [active, setActive] = useState(true);
-  const [canAccessRoutes, setCanAccessRoutes] = useState(false);
-  const [canAccessDrivers, setCanAccessDrivers] = useState(false);
+  const [permissions, setPermissions] = useState<UserPermissions>({
+    ...DEFAULT_NON_ADMIN_PERMISSIONS,
+  });
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -81,8 +94,7 @@ export function UsersTab({
     setPassword('');
     setRole('driver');
     setActive(true);
-    setCanAccessRoutes(false);
-    setCanAccessDrivers(false);
+    setPermissions({ ...DEFAULT_NON_ADMIN_PERMISSIONS });
     setFormError('');
     setIsFormOpen(true);
   }
@@ -97,8 +109,7 @@ export function UsersTab({
     setPassword('');
     setRole(user.role);
     setActive(user.active);
-    setCanAccessRoutes(user.permissions.canAccessRoutes);
-    setCanAccessDrivers(user.permissions.canAccessDrivers);
+    setPermissions({ ...user.permissions });
     setFormError('');
     setIsFormOpen(true);
   }
@@ -121,10 +132,68 @@ export function UsersTab({
     setPassword('');
     setRole(user.role);
     setActive(user.active);
-    setCanAccessRoutes(user.permissions.canAccessRoutes);
-    setCanAccessDrivers(user.permissions.canAccessDrivers);
+    setPermissions({ ...user.permissions });
     setFormError('');
     setIsFormOpen(true);
+  }
+
+  function togglePerm(key: keyof UserPermissions) {
+    setPermissions((prev) => {
+      const nextVal = !prev[key];
+      const next = { ...prev, [key]: nextVal };
+
+      // Se desmarcar a permissão pai (Visualizar), desmarca automaticamente as subpermissões
+      if (key === 'canAccessRoutes' && !nextVal) {
+        next.canCreateRoute = false;
+        next.canEditRoute = false;
+        next.canDeleteRoute = false;
+      }
+      if (key === 'canAccessDrivers' && !nextVal) {
+        next.canCreateDriver = false;
+        next.canEditDriver = false;
+        next.canDeleteDriver = false;
+      }
+      if (key === 'canAccessUsers' && !nextVal) {
+        next.canCreateUser = false;
+        next.canEditUser = false;
+        next.canDeleteUser = false;
+      }
+
+      // Se marcar qualquer subpermissão, ativa automaticamente a permissão pai (Visualizar)
+      if (
+        (key === 'canCreateRoute' ||
+          key === 'canEditRoute' ||
+          key === 'canDeleteRoute') &&
+        nextVal
+      ) {
+        next.canAccessRoutes = true;
+      }
+      if (
+        (key === 'canCreateDriver' ||
+          key === 'canEditDriver' ||
+          key === 'canDeleteDriver') &&
+        nextVal
+      ) {
+        next.canAccessDrivers = true;
+      }
+      if (
+        (key === 'canCreateUser' ||
+          key === 'canEditUser' ||
+          key === 'canDeleteUser') &&
+        nextVal
+      ) {
+        next.canAccessUsers = true;
+      }
+
+      return next;
+    });
+  }
+
+  function handleRoleSelect(nextRole: UserRole) {
+    setRole(nextRole);
+    if (nextRole === 'admin' && !editingUser) {
+      setPermissions({ ...ALL_PERMISSIONS_TRUE });
+    }
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -151,6 +220,7 @@ export function UsersTab({
 
     setSaving(true);
     try {
+      const isMasterAdmin = username.trim().toLowerCase() === 'admin';
       const payload: AppUserInput = {
         name,
         username,
@@ -159,10 +229,7 @@ export function UsersTab({
         password: password.trim() || undefined,
         role,
         active,
-        permissions:
-          role === 'admin'
-            ? { canAccessRoutes: true, canAccessDrivers: true }
-            : { canAccessRoutes, canAccessDrivers },
+        permissions: isMasterAdmin ? { ...ALL_PERMISSIONS_TRUE } : permissions,
       };
       if (editingUser) {
         await onUpdateUser(editingUser.id, payload);
@@ -218,73 +285,71 @@ export function UsersTab({
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       {/* Cabeçalho da Aba Usuários */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-slate-900">
-            Gerenciar Usuários
-          </h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="type-heading text-white">Gerenciar Usuários</h2>
+          <p className="type-meta text-slate-400">
             Senhas protegidas com criptografia bcrypt (LGPD)
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openNewModal}
-          className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm cursor-pointer transition"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>Novo usuário</span>
-        </button>
+        {canCreateUser && (
+          <button
+            type="button"
+            onClick={openNewModal}
+            className="shrink-0 h-10 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white type-meta font-semibold shadow-lg shadow-blue-600/25 inline-flex items-center gap-2 cursor-pointer transition"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Novo usuário</span>
+          </button>
+        )}
       </div>
 
       {listError && (
-        <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700 font-medium">
+        <div className="rounded-2xl bg-red-500/15 border border-red-400/30 p-4 type-body text-red-200 font-medium">
           {listError}
         </div>
       )}
 
       {/* Lista de Usuários */}
-      <div className="space-y-2.5">
+      <div className="space-y-4">
         {users.map((user) => {
           const isCurrent = user.id === currentUserId;
 
           return (
             <article
               key={user.id}
-              className={`bg-white rounded-2xl border shadow-sm p-4 space-y-3 transition ${
-                user.active
-                  ? 'border-slate-200/90'
-                  : 'border-slate-200 bg-slate-50/70 opacity-80'
+              className={`glass-card rounded-3xl p-4 space-y-4 transition ${
+                user.active ? '' : 'opacity-65'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base font-bold text-slate-900 truncate">
+                    <h3 className="type-heading text-white truncate">
                       {user.name}
                     </h3>
                     {isCurrent && (
-                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-900 text-white">
+                      <span className="type-meta font-bold uppercase px-2 py-0.5 rounded-full bg-white/15 text-white border border-white/20">
                         Você
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span
-                      className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${ROLE_STYLES[user.role]}`}
+                      className={`inline-flex items-center gap-1 type-meta font-semibold px-2.5 py-0.5 rounded-full border ${ROLE_STYLES[user.role]}`}
                     >
                       <RoleIcon role={user.role} />
                       {getRoleLabel(user.role)}
                     </span>
 
                     <span
-                      className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${
+                      className={`inline-flex items-center gap-1 type-meta font-medium px-2 py-0.5 rounded-full ${
                         user.active
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                          : 'bg-white/10 text-slate-400'
                       }`}
                     >
                       {user.active ? (
@@ -303,34 +368,40 @@ export function UsersTab({
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(user, 'permissions')}
-                    title="Configurar permissões"
-                    aria-label={`Permissões de ${user.name}`}
-                    className="p-2 rounded-xl text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition cursor-pointer"
-                  >
-                    <KeyRound className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openReplicateModal(user)}
-                    title={`Replicar ${user.name}`}
-                    aria-label={`Replicar ${user.name}`}
-                    className="p-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(user, 'details')}
-                    title={`Editar ${user.name}`}
-                    aria-label={`Editar ${user.name}`}
-                    className="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  {!isCurrent && (
+                  {canEditUser && (
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(user, 'permissions')}
+                      title="Configurar permissões"
+                      aria-label={`Permissões de ${user.name}`}
+                      className="w-10 h-10 rounded-2xl text-slate-400 hover:text-amber-300 hover:bg-amber-500/15 flex items-center justify-center transition cursor-pointer"
+                    >
+                      <KeyRound className="w-4 h-4" />
+                    </button>
+                  )}
+                  {canCreateUser && (
+                    <button
+                      type="button"
+                      onClick={() => openReplicateModal(user)}
+                      title={`Replicar ${user.name}`}
+                      aria-label={`Replicar ${user.name}`}
+                      className="w-10 h-10 rounded-2xl text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/15 flex items-center justify-center transition cursor-pointer"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                  )}
+                  {canEditUser && (
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(user, 'details')}
+                      title={`Editar ${user.name}`}
+                      aria-label={`Editar ${user.name}`}
+                      className="w-10 h-10 rounded-2xl text-slate-400 hover:text-blue-300 hover:bg-blue-500/15 flex items-center justify-center transition cursor-pointer"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                  )}
+                  {canDeleteUser && !isCurrent && (
                     <button
                       type="button"
                       onClick={() =>
@@ -339,7 +410,7 @@ export function UsersTab({
                         )
                       }
                       aria-label={`Excluir ${user.name}`}
-                      className="p-2 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                      className="w-10 h-10 rounded-2xl text-slate-400 hover:text-red-300 hover:bg-red-500/15 flex items-center justify-center transition cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -348,53 +419,71 @@ export function UsersTab({
               </div>
 
               {/* Resumo de permissões */}
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <div className="flex items-center gap-2 flex-wrap type-meta">
                 <span className="font-semibold text-slate-400">Permissões:</span>
-                {user.role === 'admin' ? (
-                  <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold">
-                    Acesso total
+                {user.username.toLowerCase() === 'admin' ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 font-semibold">
+                    Acesso total (Master)
                   </span>
                 ) : (
                   <>
-                    {user.permissions.canAccessRoutes && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
+                    {user.permissions.canAddBonus && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 font-semibold">
+                        <Gift className="w-3 h-3" />
+                        Bonificação
+                      </span>
+                    )}
+                    {(user.permissions.canAccessRoutes ||
+                      user.permissions.canCreateRoute ||
+                      user.permissions.canEditRoute) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 font-semibold">
                         <Route className="w-3 h-3" />
                         Rotas
                       </span>
                     )}
-                    {user.permissions.canAccessDrivers && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-semibold">
+                    {(user.permissions.canAccessDrivers ||
+                      user.permissions.canCreateDriver) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30 font-semibold">
                         <Truck className="w-3 h-3" />
                         Motoristas
                       </span>
                     )}
-                    {!user.permissions.canAccessRoutes &&
-                      !user.permissions.canAccessDrivers && (
-                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">
-                          Somente clientes
-                        </span>
-                      )}
+                    {user.permissions.canCreateUser && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30 font-semibold">
+                        <UsersIcon className="w-3 h-3" />
+                        Criar Usuários
+                      </span>
+                    )}
+                    {(user.permissions.canDeleteClient ||
+                      user.permissions.canDeleteRoute ||
+                      user.permissions.canDeleteDriver ||
+                      user.permissions.canDeleteUser) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/20 text-red-200 border border-red-400/30 font-semibold">
+                        <Trash2 className="w-3 h-3" />
+                        Exclusões
+                      </span>
+                    )}
                   </>
                 )}
               </div>
 
               {/* Login, Recuperação e Status de Criptografia */}
-              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+              <div className="grid grid-cols-2 gap-2 type-meta bg-white/6 rounded-2xl p-3 border border-white/10">
                 <div>
                   <span className="text-slate-400 block">Login</span>
-                  <span className="font-mono font-semibold text-slate-800">
+                  <span className="font-mono font-semibold text-white">
                     {user.username}
                   </span>
                 </div>
                 <div>
                   <span className="text-slate-400 block">Senha</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                  <span className="inline-flex items-center gap-1 font-medium text-emerald-300">
                     <Lock className="w-3 h-3" />
                     Criptografada
                   </span>
                 </div>
                 {(user.email || user.phone) && (
-                  <div className="col-span-2 pt-1.5 border-t border-slate-200/70 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600">
+                  <div className="col-span-2 pt-2 border-t border-white/10 flex flex-wrap gap-x-4 gap-y-1 type-meta text-slate-300">
                     {user.email && (
                       <span className="inline-flex items-center gap-1 truncate">
                         <Mail className="w-3 h-3 text-slate-400 shrink-0" />
@@ -412,12 +501,12 @@ export function UsersTab({
               </div>
 
               {/* Ação rápida ativar/desativar */}
-              {!isCurrent && (
+              {canEditUser && !isCurrent && (
                 <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => handleToggleActive(user)}
-                    className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                    className="type-meta font-semibold text-slate-300 hover:text-white underline cursor-pointer"
                   >
                     {user.active ? 'Desativar acesso' : 'Reativar acesso'}
                   </button>
@@ -426,15 +515,15 @@ export function UsersTab({
 
               {/* Confirmação de exclusão */}
               {confirmDeleteId === user.id && (
-                <div className="rounded-xl bg-red-50 border border-red-200 p-3 flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-red-800">
+                <div className="rounded-2xl bg-red-500/15 border border-red-400/30 p-3 flex items-center justify-between gap-2">
+                  <span className="type-body font-medium text-red-100">
                     Excluir este usuário?
                   </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 cursor-pointer"
+                      className="h-8 px-3 rounded-xl type-meta font-semibold text-slate-200 bg-white/10 cursor-pointer"
                     >
                       Cancelar
                     </button>
@@ -442,7 +531,7 @@ export function UsersTab({
                       type="button"
                       disabled={deletingId === user.id}
                       onClick={() => handleConfirmDelete(user.id)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+                      className="h-8 px-3 rounded-xl type-meta font-semibold text-white bg-red-600 hover:bg-red-500 disabled:opacity-60 cursor-pointer"
                     >
                       {deletingId === user.id ? 'Excluindo...' : 'Excluir'}
                     </button>
@@ -640,7 +729,7 @@ export function UsersTab({
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => setRole(item.id)}
+                          onClick={() => handleRoleSelect(item.id)}
                           className={`py-2.5 px-2 rounded-xl border text-xs font-semibold flex flex-col items-center gap-1 transition cursor-pointer ${
                             role === item.id
                               ? 'bg-blue-50 border-blue-600 text-blue-700'
@@ -672,66 +761,189 @@ export function UsersTab({
                 </>
               ) : (
                 <div className="space-y-3">
-                  {role === 'admin' ? (
+                  {username.trim().toLowerCase() === 'admin' ? (
                     <div className="rounded-2xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-900 space-y-1">
                       <p className="font-bold flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-blue-600" />
-                        Permissão total de Administrador
+                        Administrador Principal (Master)
                       </p>
                       <p className="text-xs text-blue-800 leading-relaxed">
-                        Usuários com perfil <strong>Administrador</strong> já
-                        possuem acesso liberado automaticamente a Rotas,
-                        Motoristas, Usuários e exclusão de cadastros.
+                        O login <strong>admin</strong> principal mantém todas as
+                        permissões sempre ativas para garantir controle total do
+                        sistema. Nos demais usuários (inclusive outros admins),
+                        você pode marcar ou desmarcar cada permissão abaixo.
                       </p>
                     </div>
                   ) : (
                     <>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        Escolha quais áreas extras este usuário pode acessar no
-                        menu lateral:
-                      </p>
-
-                      {/* Permissão: Rotas */}
-                      <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 cursor-pointer transition">
-                        <input
-                          type="checkbox"
-                          checked={canAccessRoutes}
-                          onChange={(e) => setCanAccessRoutes(e.target.checked)}
-                          className="mt-1 w-4 h-4 rounded accent-indigo-600"
-                        />
-                        <div className="min-w-0">
-                          <span className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                            <Route className="w-4 h-4 text-indigo-600" />
-                            Acessar Rotas
-                          </span>
-                          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                            Permite abrir a tela de Rotas, cadastrar novas rotas
-                            e editar nomes de rotas.
-                          </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs text-slate-500">
+                          Marque exatamente o que este usuário pode fazer:
+                        </p>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPermissions({ ...ALL_PERMISSIONS_TRUE })
+                            }
+                            className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
+                          >
+                            Marcar todas
+                          </button>
+                          <span className="text-slate-300">|</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPermissions({ ...DEFAULT_NON_ADMIN_PERMISSIONS })
+                            }
+                            className="text-[11px] font-semibold text-slate-500 hover:underline cursor-pointer"
+                          >
+                            Padrão
+                          </button>
                         </div>
-                      </label>
+                      </div>
 
-                      {/* Permissão: Motoristas */}
-                      <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 cursor-pointer transition">
-                        <input
-                          type="checkbox"
-                          checked={canAccessDrivers}
-                          onChange={(e) =>
-                            setCanAccessDrivers(e.target.checked)
-                          }
-                          className="mt-1 w-4 h-4 rounded accent-sky-600"
-                        />
-                        <div className="min-w-0">
-                          <span className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                            <Truck className="w-4 h-4 text-sky-600" />
-                            Acessar Motoristas
-                          </span>
-                          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                            Permite abrir a tela de Motoristas para visualizar
-                            motoristas e filtrar clientes por motorista.
-                          </p>
+                      {/* Grupo 1: Clientes e Bonificação */}
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          Clientes e Bonificação
+                        </p>
+                        {(
+                          [
+                            ['canCreateClient', 'Cadastrar clientes'],
+                            ['canEditClient', 'Editar clientes'],
+                            ['canDeleteClient', 'Excluir clientes'],
+                            ['canAddBonus', 'Adicionar bonificação'],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <label
+                            key={key}
+                            className="flex items-center gap-2.5 text-xs font-semibold text-slate-800 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={permissions[key]}
+                              onChange={() => togglePerm(key)}
+                              className="w-4 h-4 rounded accent-blue-600"
+                            />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </div>
+
+                      {/* Grupo 2: Rotas (Pai + Subpermissões) */}
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                          Rotas
+                        </p>
+                        <label className="flex items-center gap-2.5 text-xs font-bold text-slate-900 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={permissions.canAccessRoutes}
+                            onChange={() => togglePerm('canAccessRoutes')}
+                            className="w-4 h-4 rounded accent-indigo-600"
+                          />
+                          <span>Visualizar aba Rotas</span>
+                        </label>
+                        <div className="ml-2 pl-3 border-l-2 border-indigo-200 grid grid-cols-3 gap-2 pt-1">
+                          {(
+                            [
+                              ['canCreateRoute', 'Criar'],
+                              ['canEditRoute', 'Editar'],
+                              ['canDeleteRoute', 'Excluir'],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <label
+                              key={key}
+                              className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={permissions[key]}
+                                onChange={() => togglePerm(key)}
+                                className="w-3.5 h-3.5 rounded accent-indigo-600"
+                              />
+                              <span>{label}</span>
+                            </label>
+                          ))}
                         </div>
-                      </label>
+                      </div>
+
+                      {/* Grupo 3: Motoristas (Pai + Subpermissões) */}
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-sky-600">
+                          Motoristas
+                        </p>
+                        <label className="flex items-center gap-2.5 text-xs font-bold text-slate-900 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={permissions.canAccessDrivers}
+                            onChange={() => togglePerm('canAccessDrivers')}
+                            className="w-4 h-4 rounded accent-sky-600"
+                          />
+                          <span>Visualizar aba Motoristas</span>
+                        </label>
+                        <div className="ml-2 pl-3 border-l-2 border-sky-200 grid grid-cols-3 gap-2 pt-1">
+                          {(
+                            [
+                              ['canCreateDriver', 'Criar'],
+                              ['canEditDriver', 'Editar'],
+                              ['canDeleteDriver', 'Excluir'],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <label
+                              key={key}
+                              className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={permissions[key]}
+                                onChange={() => togglePerm(key)}
+                                className="w-3.5 h-3.5 rounded accent-sky-600"
+                              />
+                              <span>{label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Grupo 4: Usuários (Pai + Subpermissões) */}
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-violet-600">
+                          Usuários
+                        </p>
+                        <label className="flex items-center gap-2.5 text-xs font-bold text-slate-900 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={permissions.canAccessUsers}
+                            onChange={() => togglePerm('canAccessUsers')}
+                            className="w-4 h-4 rounded accent-violet-600"
+                          />
+                          <span>Visualizar aba Usuários</span>
+                        </label>
+                        <div className="ml-2 pl-3 border-l-2 border-violet-200 grid grid-cols-3 gap-2 pt-1">
+                          {(
+                            [
+                              ['canCreateUser', 'Criar'],
+                              ['canEditUser', 'Editar'],
+                              ['canDeleteUser', 'Excluir'],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <label
+                              key={key}
+                              className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={permissions[key]}
+                                onChange={() => togglePerm(key)}
+                                className="w-3.5 h-3.5 rounded accent-violet-600"
+                              />
+                              <span>{label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
                     </>
                   )}
                 </div>

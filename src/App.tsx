@@ -56,6 +56,9 @@ import { DriversTab } from './components/DriversTab';
 import { LgpdModal } from './components/LgpdModal';
 import { ExchangesTab } from './components/ExchangesTab';
 import { BackupModal } from './components/BackupModal';
+import { LogsTab } from './components/LogsTab';
+import { ReportsTab } from './components/ReportsTab';
+import { recordCompletedExchanges } from './services/exchangeHistoryService';
 
 interface LightboxState {
   photos: string[];
@@ -102,8 +105,40 @@ export function App() {
   const storageMode = getStorageMode();
   const isAdmin = session?.role === 'admin';
   const isSalesperson = session?.role === 'salesperson';
-  const canAccessRoutes = isAdmin || Boolean(session?.permissions.canAccessRoutes);
-  const canAccessDrivers = isAdmin || Boolean(session?.permissions.canAccessDrivers);
+  const perms = session?.permissions;
+  const canCreateClient = Boolean(perms?.canCreateClient);
+  const canEditClient = Boolean(perms?.canEditClient);
+  const canDeleteClient = Boolean(perms?.canDeleteClient);
+  const canAddBonus = Boolean(perms?.canAddBonus);
+  const canAccessRoutes = Boolean(
+    perms?.canAccessRoutes ||
+      perms?.canCreateRoute ||
+      perms?.canEditRoute ||
+      perms?.canDeleteRoute,
+  );
+  const canCreateRoute = Boolean(perms?.canCreateRoute);
+  const canEditRoute = Boolean(perms?.canEditRoute);
+  const canDeleteRoute = Boolean(perms?.canDeleteRoute);
+  const canAccessDrivers = Boolean(
+    perms?.canAccessDrivers ||
+      perms?.canCreateDriver ||
+      perms?.canEditDriver ||
+      perms?.canDeleteDriver,
+  );
+  const canCreateDriver = Boolean(perms?.canCreateDriver);
+  const canEditDriver = Boolean(perms?.canEditDriver);
+  const canDeleteDriver = Boolean(perms?.canDeleteDriver);
+  const canCreateUser = Boolean(perms?.canCreateUser);
+  const canEditUser = Boolean(perms?.canEditUser);
+  const canDeleteUser = Boolean(perms?.canDeleteUser);
+  const canAccessUsers = Boolean(
+    perms?.canAccessUsers ||
+      canCreateUser ||
+      canEditUser ||
+      canDeleteUser ||
+      canCreateDriver ||
+      canEditDriver,
+  );
 
   function showToast(message: string) {
     setToast(message);
@@ -301,7 +336,7 @@ export function App() {
   }
 
   async function handleDeleteClient(client: Client) {
-    if (!isAdmin) return;
+    if (!canDeleteClient) return;
     await deleteClientRecord(client.id);
     setClients((prev) => prev.filter((item) => item.id !== client.id));
     setRouteStopIds((prev) => prev.filter((id) => id !== client.id));
@@ -309,6 +344,7 @@ export function App() {
   }
 
   async function handleClearExchanges(client: Client) {
+    await recordCompletedExchanges(client, session?.driverName || 'Equipe');
     const updated = await updateClientRecord(client.id, {
       name: client.name,
       location: client.location,
@@ -320,11 +356,12 @@ export function App() {
       route: client.route,
       salesperson: client.salesperson,
       exchanges: [],
+      bonus: client.bonus,
     });
     setClients((prev) =>
       prev.map((item) => (item.id === client.id ? updated : item)),
     );
-    showToast(`Trocas de ${client.name} concluídas!`);
+    showToast(`Trocas de ${client.name} registradas e concluídas!`);
   }
 
   async function handleCreateUser(input: AppUserInput) {
@@ -408,10 +445,11 @@ export function App() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-dvh bg-slate-900 flex items-center justify-center text-white">
-        <div className="flex items-center gap-3 text-slate-300">
-          <MapPin className="w-6 h-6 text-blue-500 animate-pulse" />
-          <span className="font-medium">Carregando...</span>
+      <div className="relative min-h-dvh flex items-center justify-center text-white">
+        <div className="ambient-bg" aria-hidden="true" />
+        <div className="relative z-10 flex items-center gap-4 text-slate-200">
+          <MapPin className="w-6 h-6 text-blue-400 animate-pulse" />
+          <span className="type-body font-medium">Carregando...</span>
         </div>
       </div>
     );
@@ -422,15 +460,19 @@ export function App() {
   }
 
   const effectiveTab: AppTab =
-    activeTab === 'users' && isAdmin
+    activeTab === 'users' && canAccessUsers
       ? 'users'
-      : activeTab === 'exchanges'
-        ? 'exchanges'
-        : activeTab === 'routes' && canAccessRoutes
-          ? 'routes'
-          : activeTab === 'drivers' && canAccessDrivers
-            ? 'drivers'
-            : 'clients';
+      : activeTab === 'logs' && isAdmin
+        ? 'logs'
+        : activeTab === 'reports' && isAdmin
+          ? 'reports'
+          : activeTab === 'exchanges'
+            ? 'exchanges'
+            : activeTab === 'routes' && canAccessRoutes
+              ? 'routes'
+              : activeTab === 'drivers' && canAccessDrivers
+                ? 'drivers'
+                : 'clients';
 
   const exchangesCount = clients.filter(
     (c) => c.exchanges && c.exchanges.length > 0,
@@ -446,13 +488,15 @@ export function App() {
       : 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/30';
 
   const fabClass = isAdmin
-    ? 'bg-slate-900 hover:bg-slate-800 shadow-slate-900/30'
+    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-blue-600/35'
     : isSalesperson
-      ? 'bg-violet-600 hover:bg-violet-700 shadow-violet-600/30'
-      : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/30';
+      ? 'bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 shadow-violet-600/35'
+      : 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-indigo-600/35';
 
   return (
-    <div className="min-h-dvh bg-slate-100">
+    <div className="relative min-h-dvh text-slate-100">
+      {/* Camada de Luz Ambiente */}
+      <div className="ambient-bg" aria-hidden="true" />
       {/* Barra Lateral Esquerda (com opção de esconder) */}
       <LeftSidebar
         isOpen={sidebarOpen}
@@ -485,23 +529,23 @@ export function App() {
         onLogout={handleLogout}
       />
 
-      {/* Área Principal (ajusta margem automaticamente quando a barra esquerda abre/fecha no desktop) */}
+      {/* Área Principal (grade de 8 pontos + vidro) */}
       <div
-        className={`min-h-dvh transition-[padding] duration-200 ease-out ${
+        className={`relative z-10 min-h-dvh transition-[padding] duration-200 ease-out ${
           sidebarOpen ? 'lg:pl-80' : 'lg:pl-0'
         } ${showBottomRouteBar ? 'pb-40' : 'pb-24'}`}
       >
-        {/* Cabeçalho fixo */}
-        <header className="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
-          <div className="max-w-2xl mx-auto px-4 pt-3.5 pb-4 space-y-3">
+        {/* Cabeçalho de vidro fixo */}
+        <header className="sticky top-0 z-30 glass-header text-white">
+          <div className="max-w-2xl mx-auto p-4 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-4 min-w-0">
                 <button
                   type="button"
                   onClick={() => setSidebarOpen((prev) => !prev)}
                   title={sidebarOpen ? 'Esconder menu lateral' : 'Mostrar menu lateral'}
                   aria-label={sidebarOpen ? 'Esconder menu lateral' : 'Mostrar menu lateral'}
-                  className="relative p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                  className="relative w-10 h-10 rounded-2xl bg-white/8 hover:bg-white/15 border border-white/12 text-slate-200 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
                 >
                   {sidebarOpen ? (
                     <PanelLeftClose className="w-5 h-5" />
@@ -509,7 +553,7 @@ export function App() {
                     <PanelLeftOpen className="w-5 h-5" />
                   )}
                   {!sidebarOpen && routeStops.length > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-emerald-500 text-[10px] font-bold text-white flex items-center justify-center">
+                    <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-emerald-500 type-meta font-bold text-white flex items-center justify-center">
                       {routeStops.length}
                     </span>
                   )}
@@ -517,36 +561,40 @@ export function App() {
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h1 className="text-base font-bold leading-tight truncate">
+                    <h1 className="type-heading text-white truncate">
                       {effectiveTab === 'users'
                         ? 'Usuários'
-                        : effectiveTab === 'exchanges'
-                          ? 'Lista de Trocas'
-                          : effectiveTab === 'routes'
-                            ? 'Cadastro de Rotas'
-                            : effectiveTab === 'drivers'
-                              ? 'Motoristas'
-                              : 'RotaClientes'}
+                        : effectiveTab === 'logs'
+                          ? 'Logs de Acesso'
+                          : effectiveTab === 'reports'
+                            ? 'Relatórios'
+                            : effectiveTab === 'exchanges'
+                              ? 'Lista de Trocas'
+                              : effectiveTab === 'routes'
+                                ? 'Cadastro de Rotas'
+                                : effectiveTab === 'drivers'
+                                  ? 'Motoristas'
+                                  : 'RotaClientes'}
                     </h1>
                     <span
-                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${roleBadgeClass}`}
+                      className={`type-meta font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ${roleBadgeClass}`}
                     >
                       {getRoleLabel(session.role)}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 truncate">
+                  <p className="type-meta text-slate-400 truncate">
                     Olá, {session.driverName}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={loadData}
                   disabled={loadingClients}
                   aria-label="Atualizar dados"
-                  className="p-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                  className="w-10 h-10 rounded-2xl bg-white/6 hover:bg-white/12 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
                 >
                   <RefreshCw
                     className={`w-4 h-4 ${loadingClients ? 'animate-spin' : ''}`}
@@ -556,7 +604,7 @@ export function App() {
                   type="button"
                   onClick={handleLogout}
                   aria-label="Sair"
-                  className="p-2.5 rounded-xl text-slate-300 hover:text-red-300 hover:bg-slate-800 transition cursor-pointer"
+                  className="w-10 h-10 rounded-2xl bg-white/6 hover:bg-red-500/20 border border-white/10 text-slate-300 hover:text-red-300 flex items-center justify-center transition cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -567,7 +615,7 @@ export function App() {
             {showClientsView && (
               <div className="space-y-2">
                 <div className="relative">
-                  <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="search"
                     value={search}
@@ -577,14 +625,14 @@ export function App() {
                         ? 'Buscar cliente, rota, motorista ou vendedor...'
                         : 'Pesquisar rota ou cliente...'
                     }
-                    className="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-white text-slate-900 placeholder:text-slate-400 text-base shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="glass-input w-full h-12 pl-10 pr-10 rounded-2xl type-body transition"
                   />
                   {search && (
                     <button
                       type="button"
                       onClick={() => setSearch('')}
                       aria-label="Limpar busca"
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -599,10 +647,10 @@ export function App() {
                       value={routeFilter}
                       onChange={(e) => setRouteFilter(e.target.value)}
                       aria-label="Filtrar por rota"
-                      className={`w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer ${
+                      className={`w-full h-10 pl-9 pr-3 rounded-2xl border type-meta font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer ${
                         routeFilter
-                          ? 'bg-indigo-600/30 border-indigo-400/60 text-white'
-                          : 'bg-slate-800 border-slate-700 text-slate-200'
+                          ? 'bg-indigo-500/25 border-indigo-400/60 text-white'
+                          : 'bg-white/6 border-white/12 text-slate-200'
                       }`}
                     >
                       <option value="" className="bg-slate-900 text-white">
@@ -626,10 +674,10 @@ export function App() {
                       value={driverFilter}
                       onChange={(e) => setDriverFilter(e.target.value)}
                       aria-label="Filtrar por motorista"
-                      className={`w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer ${
+                      className={`w-full h-10 pl-9 pr-3 rounded-2xl border type-meta font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer ${
                         driverFilter
-                          ? 'bg-sky-600/30 border-sky-400/60 text-white'
-                          : 'bg-slate-800 border-slate-700 text-slate-200'
+                          ? 'bg-sky-500/25 border-sky-400/60 text-white'
+                          : 'bg-white/6 border-white/12 text-slate-200'
                       }`}
                     >
                       <option value="" className="bg-slate-900 text-white">
@@ -652,15 +700,26 @@ export function App() {
           </div>
         </header>
 
-        {/* Conteúdo Principal */}
-        <main className="max-w-2xl mx-auto px-4 pt-4 space-y-3.5">
+        {/* Conteúdo Principal (grade 8pt: p-4, space-y-4) */}
+        <main className="max-w-2xl mx-auto p-4 space-y-4">
           {effectiveTab === 'users' ? (
             <UsersTab
               users={users}
               currentUserId={session.userId}
+              canCreateUser={canCreateUser || canCreateDriver}
+              canEditUser={canEditUser || canEditDriver}
+              canDeleteUser={canDeleteUser}
               onCreateUser={handleCreateUser}
               onUpdateUser={handleUpdateUser}
               onDeleteUser={handleDeleteUser}
+            />
+          ) : effectiveTab === 'logs' ? (
+            <LogsTab />
+          ) : effectiveTab === 'reports' ? (
+            <ReportsTab
+              clients={clients}
+              users={users}
+              routeOptions={routeOptions}
             />
           ) : effectiveTab === 'exchanges' ? (
             <ExchangesTab
@@ -674,7 +733,9 @@ export function App() {
             <RoutesTab
               routes={routes}
               clients={clients}
-              canDelete={isAdmin}
+              canCreate={canCreateRoute}
+              canEdit={canEditRoute}
+              canDelete={canDeleteRoute}
               onCreateRoute={handleCreateRoute}
               onUpdateRoute={handleUpdateRoute}
               onDeleteRoute={handleDeleteRoute}
@@ -687,8 +748,11 @@ export function App() {
             <DriversTab
               driverUsers={driverUsers}
               clients={clients}
-              isAdmin={isAdmin}
+              canCreateDriver={canCreateDriver}
+              canEditDriver={canEditDriver}
+              canDeleteDriver={canDeleteDriver}
               onManageUsers={() => setActiveTab('users')}
+              onDeleteDriver={handleDeleteUser}
               onFilterByDriver={(driverName) => {
                 setDriverFilter(driverName);
                 setActiveTab('clients');
@@ -698,19 +762,17 @@ export function App() {
             <>
               {/* Aviso discreto do modo local (apenas no Painel Admin) */}
               {isAdmin && storageMode === 'local' && showLocalBanner && (
-                <div className="rounded-2xl bg-blue-50 border border-blue-200 px-3.5 py-3 flex items-start gap-2.5 text-xs text-blue-900">
-                  <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                  <p className="flex-1 leading-relaxed">
+                <div className="glass-card rounded-2xl p-4 flex items-start gap-2 type-meta text-blue-100">
+                  <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                  <p className="flex-1">
                     <strong>Modo demonstração local:</strong> os dados ficam salvos
-                    neste aparelho. Para compartilhar entre todos os motoristas na
-                    nuvem, configure o Supabase no arquivo <code>.env</code> (veja
-                    o <code>README.md</code>).
+                    neste aparelho.
                   </p>
                   <button
                     type="button"
                     onClick={() => setShowLocalBanner(false)}
                     aria-label="Fechar aviso"
-                    className="text-blue-500 hover:text-blue-800 p-0.5 cursor-pointer"
+                    className="text-slate-400 hover:text-white p-1 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -719,35 +781,35 @@ export function App() {
 
               {/* Erro de carregamento */}
               {errorMessage && (
-                <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+                <div className="rounded-2xl bg-red-500/15 border border-red-400/30 p-4 type-body text-red-200 font-medium">
                   {errorMessage}
                 </div>
               )}
 
-              {/* Filtros ativos vindos da barra lateral */}
+              {/* Filtros ativos */}
               {activeFiltersCount > 0 && (
                 <div className="flex items-center gap-2 flex-wrap">
                   {routeFilter && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full">
+                    <span className="inline-flex items-center gap-2 type-meta font-semibold bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 px-3 py-1 rounded-full">
                       Rota: {routeFilter}
                       <button
                         type="button"
                         onClick={() => setRouteFilter('')}
                         aria-label="Remover filtro de rota"
-                        className="hover:text-indigo-950 cursor-pointer"
+                        className="hover:text-white cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </span>
                   )}
                   {driverFilter && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-sky-100 text-sky-800 px-3 py-1 rounded-full">
+                    <span className="inline-flex items-center gap-2 type-meta font-semibold bg-sky-500/20 border border-sky-400/30 text-sky-200 px-3 py-1 rounded-full">
                       Motorista: {driverFilter}
                       <button
                         type="button"
                         onClick={() => setDriverFilter('')}
                         aria-label="Remover filtro de motorista"
-                        className="hover:text-sky-950 cursor-pointer"
+                        className="hover:text-white cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -759,7 +821,7 @@ export function App() {
               {/* Contador + Seletor de quantidade por página */}
               <div className="flex items-center justify-between gap-2 flex-wrap px-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="type-meta font-semibold uppercase tracking-wider text-slate-400">
                     {filteredClients.length}{' '}
                     {filteredClients.length === 1
                       ? 'cadastro'
@@ -769,47 +831,47 @@ export function App() {
                     <button
                       type="button"
                       onClick={clearAllFilters}
-                      className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                      className="type-meta font-semibold text-blue-400 hover:text-blue-300 hover:underline cursor-pointer"
                     >
                       Limpar filtros
                     </button>
                   )}
                 </div>
 
-                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                <label className="flex items-center gap-2 type-meta font-medium text-slate-400">
                   <span>Exibir:</span>
                   <select
                     value={pageSize}
                     onChange={(e) => setPageSize(Number(e.target.value))}
                     aria-label="Quantidade de clientes por página"
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                    className="px-2 py-1 rounded-xl border border-white/15 bg-white/8 text-slate-100 type-meta font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                   >
-                    <option value={10}>10</option>
-                    <option value={20}>20</option>
-                    <option value={50}>50</option>
-                    <option value={100}>100</option>
-                    <option value={0}>Todos</option>
+                    <option value={10} className="bg-slate-900">10</option>
+                    <option value={20} className="bg-slate-900">20</option>
+                    <option value={50} className="bg-slate-900">50</option>
+                    <option value={100} className="bg-slate-900">100</option>
+                    <option value={0} className="bg-slate-900">Todos</option>
                   </select>
                 </label>
               </div>
 
               {/* Lista de Clientes / Rotas */}
               {loadingClients && clients.length === 0 ? (
-                <div className="py-12 text-center text-slate-500 text-sm">
+                <div className="py-12 text-center text-slate-400 type-body">
                   Carregando cadastros...
                 </div>
               ) : filteredClients.length === 0 ? (
-                <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                <div className="glass-card rounded-3xl p-8 text-center space-y-4">
+                  <div className="w-12 h-12 rounded-2xl bg-white/8 border border-white/12 text-slate-400 flex items-center justify-center mx-auto">
                     <MapPin className="w-6 h-6" />
                   </div>
-                  <div>
-                    <h2 className="text-base font-bold text-slate-800">
+                  <div className="space-y-1">
+                    <h2 className="type-heading text-white">
                       {search || activeFiltersCount > 0
                         ? 'Nenhum resultado encontrado'
                         : 'Nenhum cadastro ainda'}
                     </h2>
-                    <p className="text-sm text-slate-500 mt-1">
+                    <p className="type-body text-slate-400">
                       {search || activeFiltersCount > 0
                         ? 'Tente ajustar a pesquisa ou limpar os filtros.'
                         : 'Toque no botão abaixo para fazer o primeiro cadastro.'}
@@ -818,7 +880,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={openNewClientModal}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm cursor-pointer"
+                    className="inline-flex items-center gap-2 h-12 px-6 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-semibold type-body shadow-lg shadow-blue-600/25 cursor-pointer transition"
                   >
                     <Plus className="w-4 h-4" />
                     <span>{isAdmin ? 'Cadastrar cliente' : 'Nova rota'}</span>
@@ -826,14 +888,15 @@ export function App() {
                 </div>
               ) : (
                 <>
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     {paginatedClients.map((client) => {
                       const stopIdx = routeStopIds.indexOf(client.id);
                       return (
                         <ClientCard
                           key={client.id}
                           client={client}
-                          canDelete={isAdmin}
+                          canEdit={canEditClient}
+                          canDelete={canDeleteClient}
                           stopOrder={stopIdx >= 0 ? stopIdx + 1 : null}
                           onToggleStop={handleToggleStop}
                           onEdit={openEditClientModal}
@@ -853,13 +916,13 @@ export function App() {
                           setCurrentPage((p) => Math.max(1, p - 1));
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs flex items-center gap-1 hover:bg-slate-50 disabled:opacity-40 cursor-pointer transition"
+                        className="h-10 px-4 rounded-2xl glass-card text-slate-200 font-semibold type-meta flex items-center gap-1 hover:bg-white/12 disabled:opacity-35 cursor-pointer transition"
                       >
                         <ChevronLeft className="w-4 h-4" />
                         <span>Anterior</span>
                       </button>
 
-                      <span className="text-xs font-semibold text-slate-600">
+                      <span className="type-meta font-semibold text-slate-300">
                         Página {safeCurrentPage} de {totalPages}
                       </span>
 
@@ -870,7 +933,7 @@ export function App() {
                           setCurrentPage((p) => Math.min(totalPages, p + 1));
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs flex items-center gap-1 hover:bg-slate-50 disabled:opacity-40 cursor-pointer transition"
+                        className="h-10 px-4 rounded-2xl glass-card text-slate-200 font-semibold type-meta flex items-center gap-1 hover:bg-white/12 disabled:opacity-35 cursor-pointer transition"
                       >
                         <span>Próxima</span>
                         <ChevronRight className="w-4 h-4" />
@@ -884,8 +947,8 @@ export function App() {
         </main>
       </div>
 
-      {/* Botão Flutuante: Novo Cliente (Admin) / Nova Rota (Motorista e Vendedor) */}
-      {showClientsView && (
+      {/* Botão Flutuante: Novo Cliente (respeitando permissão canCreateClient) */}
+      {showClientsView && canCreateClient && (
         <button
           type="button"
           onClick={openNewClientModal}
@@ -920,7 +983,8 @@ export function App() {
         driverSuggestions={driverOptions}
         routeSuggestions={routeOptions}
         salespersonSuggestions={salespersonOptions}
-        canManageRoutes={canAccessRoutes}
+        canManageRoutes={canCreateRoute}
+        canAddBonus={canAddBonus}
         onOpenManageRoutes={() => setIsRoutesModalOpen(true)}
         onOpenPhoto={handleOpenPhoto}
         onClose={() => setIsModalOpen(false)}
@@ -928,11 +992,11 @@ export function App() {
       />
 
       {/* Modal dedicado de Cadastro / Gerenciamento de Rotas */}
-      {canAccessRoutes && (
+      {canCreateRoute && (
         <RoutesModal
           isOpen={isRoutesModalOpen}
           routes={routes}
-          canDelete={isAdmin}
+          canDelete={canDeleteRoute}
           onClose={() => setIsRoutesModalOpen(false)}
           onCreateRoute={handleCreateRoute}
           onUpdateRoute={handleUpdateRoute}

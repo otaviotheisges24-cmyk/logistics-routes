@@ -17,6 +17,8 @@ import {
   HardDrive,
   ArrowLeftRight,
   HardDriveDownload,
+  History,
+  FileBarChart2,
 } from 'lucide-react';
 import type { AuthSession, Client, StorageMode } from '../types';
 import {
@@ -25,7 +27,14 @@ import {
 } from '../utils/maps';
 import { getRoleLabel } from '../services/userService';
 
-export type AppTab = 'clients' | 'exchanges' | 'routes' | 'drivers' | 'users';
+export type AppTab =
+  | 'clients'
+  | 'exchanges'
+  | 'routes'
+  | 'drivers'
+  | 'users'
+  | 'logs'
+  | 'reports';
 
 interface LeftSidebarProps {
   isOpen: boolean;
@@ -72,45 +81,60 @@ export function LeftSidebar({
 }: LeftSidebarProps) {
   const isAdmin = session.role === 'admin';
   const isSalesperson = session.role === 'salesperson';
-  const canAccessRoutes = isAdmin || session.permissions.canAccessRoutes;
-  const canAccessDrivers = isAdmin || session.permissions.canAccessDrivers;
+  const perms = session.permissions;
+  const canAccessRoutes =
+    perms.canAccessRoutes ||
+    perms.canCreateRoute ||
+    perms.canEditRoute ||
+    perms.canDeleteRoute;
+  const canAccessDrivers =
+    perms.canAccessDrivers ||
+    perms.canCreateDriver ||
+    perms.canEditDriver ||
+    perms.canDeleteDriver;
+  const canAccessUsers =
+    perms.canAccessUsers ||
+    perms.canCreateUser ||
+    perms.canEditUser ||
+    perms.canDeleteUser ||
+    perms.canCreateDriver ||
+    perms.canEditDriver;
+  const canCreateClient = perms.canCreateClient;
 
   const multiMapsUrl = buildMultiStopGoogleMapsUrl(stops);
 
   const roleIconBg = isAdmin
-    ? 'bg-blue-600'
+    ? 'bg-gradient-to-br from-blue-500 to-indigo-600'
     : isSalesperson
-      ? 'bg-violet-600'
-      : 'bg-indigo-600';
+      ? 'bg-gradient-to-br from-violet-500 to-purple-600'
+      : 'bg-gradient-to-br from-indigo-500 to-sky-600';
 
   const roleBadgeClass = isAdmin
-    ? 'bg-blue-500/20 text-blue-300 border border-blue-400/30'
+    ? 'bg-blue-500/20 text-blue-200 border border-blue-400/30'
     : isSalesperson
       ? 'bg-violet-500/20 text-violet-200 border border-violet-400/30'
       : 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/30';
 
   return (
     <>
-      {/* Backdrop no mobile quando a sidebar estiver aberta */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden"
           onClick={onClose}
         />
       )}
 
-      {/* Barra Lateral Esquerda */}
       <aside
         aria-label="Menu lateral"
-        className={`fixed top-0 left-0 z-50 h-dvh w-80 max-w-[86vw] bg-slate-900 text-white border-r border-slate-800 flex flex-col transition-transform duration-200 ease-out shadow-2xl lg:shadow-none ${
+        className={`glass-sidebar fixed top-0 left-0 z-50 h-dvh w-80 max-w-[86vw] text-white flex flex-col transition-transform duration-200 ease-out shadow-2xl lg:shadow-none ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Cabeçalho da Sidebar + Botão Esconder */}
-        <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Cabeçalho da Sidebar (grade 8pt: p-4, gap-2) */}
+        <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${roleIconBg}`}
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ring-1 ring-white/20 shadow-md ${roleIconBg}`}
             >
               {isAdmin ? (
                 <ShieldCheck className="w-5 h-5 text-white" />
@@ -121,24 +145,26 @@ export function LeftSidebar({
               )}
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-sm truncate">RotaClientes</span>
+              <div className="flex items-center gap-2">
+                <span className="type-body font-bold text-white truncate">
+                  RotaClientes
+                </span>
                 <span
-                  className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full ${roleBadgeClass}`}
+                  className={`type-meta font-semibold px-2 py-0.5 rounded-full ${roleBadgeClass}`}
                 >
                   {getRoleLabel(session.role)}
                 </span>
               </div>
-              <div className="flex items-center gap-1 text-[11px] text-slate-400 truncate">
+              <div className="flex items-center gap-1 type-meta text-slate-400 truncate">
                 <span className="truncate">{session.driverName}</span>
                 <span>•</span>
                 {storageMode === 'supabase' ? (
-                  <span className="inline-flex items-center gap-0.5 text-emerald-400">
+                  <span className="inline-flex items-center gap-1 text-emerald-400">
                     <Cloud className="w-3 h-3" />
                     Nuvem
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-0.5 text-amber-400">
+                  <span className="inline-flex items-center gap-1 text-amber-400">
                     <HardDrive className="w-3 h-3" />
                     Local
                   </span>
@@ -152,34 +178,34 @@ export function LeftSidebar({
             onClick={onClose}
             title="Esconder menu lateral"
             aria-label="Esconder menu lateral"
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer shrink-0"
+            className="w-10 h-10 rounded-2xl text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center transition cursor-pointer shrink-0"
           >
             <PanelLeftClose className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Conteúdo rolável da Sidebar */}
-        <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-5">
-          {/* 1. Navegação Principal (Cadastros, Rotas, Motoristas, Logins) */}
-          <section className="space-y-1.5">
-            <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        {/* Conteúdo rolável (grade 8pt: p-4, space-y-6) */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-6">
+          {/* 1. Navegação Principal */}
+          <section className="space-y-2">
+            <p className="px-2 type-meta font-semibold uppercase tracking-wider text-slate-400">
               Menu
             </p>
 
             <button
               type="button"
               onClick={() => onSelectTab('clients')}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+              className={`w-full h-12 flex items-center justify-between gap-2 px-4 rounded-2xl type-body font-semibold transition cursor-pointer ${
                 activeTab === 'clients'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
               }`}
             >
-              <span className="flex items-center gap-2.5">
+              <span className="flex items-center gap-2">
                 <ClipboardList className="w-4 h-4" />
                 <span>{isAdmin ? 'Cadastros' : 'Clientes'}</span>
               </span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-black/20">
+              <span className="type-meta px-2 py-0.5 rounded-full bg-black/25">
                 {clientsCount}
               </span>
             </button>
@@ -187,21 +213,21 @@ export function LeftSidebar({
             <button
               type="button"
               onClick={() => onSelectTab('exchanges')}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+              className={`w-full h-12 flex items-center justify-between gap-2 px-4 rounded-2xl type-body font-semibold transition cursor-pointer ${
                 activeTab === 'exchanges'
-                  ? 'bg-orange-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-lg shadow-orange-600/25 ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
               }`}
             >
-              <span className="flex items-center gap-2.5">
+              <span className="flex items-center gap-2">
                 <ArrowLeftRight className="w-4 h-4" />
                 <span>Trocas</span>
               </span>
               <span
-                className={`text-xs px-2 py-0.5 rounded-full ${
+                className={`type-meta px-2 py-0.5 rounded-full ${
                   exchangesCount > 0 && activeTab !== 'exchanges'
-                    ? 'bg-orange-500/25 text-orange-300'
-                    : 'bg-black/20'
+                    ? 'bg-orange-500/25 text-orange-300 border border-orange-400/30'
+                    : 'bg-black/25'
                 }`}
               >
                 {exchangesCount}
@@ -212,17 +238,17 @@ export function LeftSidebar({
               <button
                 type="button"
                 onClick={() => onSelectTab('routes')}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                className={`w-full h-12 flex items-center justify-between gap-2 px-4 rounded-2xl type-body font-semibold transition cursor-pointer ${
                   activeTab === 'routes'
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-600/25 ring-1 ring-white/15'
+                    : 'text-slate-300 hover:bg-white/8 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2">
                   <Route className="w-4 h-4" />
                   <span>Rotas</span>
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-black/20">
+                <span className="type-meta px-2 py-0.5 rounded-full bg-black/25">
                   {routesCount}
                 </span>
               </button>
@@ -232,57 +258,93 @@ export function LeftSidebar({
               <button
                 type="button"
                 onClick={() => onSelectTab('drivers')}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                className={`w-full h-12 flex items-center justify-between gap-2 px-4 rounded-2xl type-body font-semibold transition cursor-pointer ${
                   activeTab === 'drivers'
-                    ? 'bg-sky-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-lg shadow-sky-600/25 ring-1 ring-white/15'
+                    : 'text-slate-300 hover:bg-white/8 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2">
                   <Truck className="w-4 h-4" />
                   <span>Motoristas</span>
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-black/20">
+                <span className="type-meta px-2 py-0.5 rounded-full bg-black/25">
                   {driversCount}
                 </span>
               </button>
             )}
 
-            {isAdmin && (
+            {canAccessUsers && (
               <button
                 type="button"
                 onClick={() => onSelectTab('users')}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                className={`w-full h-12 flex items-center justify-between gap-2 px-4 rounded-2xl type-body font-semibold transition cursor-pointer ${
                   activeTab === 'users'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 ring-1 ring-white/15'
+                    : 'text-slate-300 hover:bg-white/8 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2">
                   <Users className="w-4 h-4" />
                   <span>Usuários</span>
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-black/20">
+                <span className="type-meta px-2 py-0.5 rounded-full bg-black/25">
                   {usersCount}
                 </span>
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onNewClient}
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 transition cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{isAdmin ? 'Novo cadastro' : 'Cadastrar cliente'}</span>
-            </button>
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('logs')}
+                  className={`w-full h-12 flex items-center justify-between gap-2 px-4 rounded-2xl type-body font-semibold transition cursor-pointer ${
+                    activeTab === 'logs'
+                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/25 ring-1 ring-white/15'
+                      : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <History className="w-4 h-4" />
+                    <span>Logs de Acesso</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('reports')}
+                  className={`w-full h-12 flex items-center justify-between gap-2 px-4 rounded-2xl type-body font-semibold transition cursor-pointer ${
+                    activeTab === 'reports'
+                      ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg shadow-blue-600/25 ring-1 ring-white/15'
+                      : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <FileBarChart2 className="w-4 h-4" />
+                    <span>Relatórios</span>
+                  </span>
+                </button>
+              </>
+            )}
+
+            {canCreateClient && (
+              <button
+                type="button"
+                onClick={onNewClient}
+                className="w-full h-12 flex items-center gap-2 px-4 rounded-2xl type-body font-semibold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isAdmin ? 'Novo cadastro' : 'Cadastrar cliente'}</span>
+              </button>
+            )}
           </section>
 
-          {/* 2. Paradas da Rota (na ordem selecionada) */}
+          {/* 2. Paradas da Rota */}
           <section className="space-y-2">
             <div className="flex items-center justify-between px-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Navigation className="w-3.5 h-3.5 text-emerald-400" />
+              <p className="type-meta font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                <Navigation className="w-4 h-4 text-emerald-400" />
                 <span>
                   Paradas ({stops.length}/{MAX_ROUTE_STOPS})
                 </span>
@@ -291,35 +353,35 @@ export function LeftSidebar({
                 <button
                   type="button"
                   onClick={onClearStops}
-                  className="text-[11px] font-semibold text-red-400 hover:text-red-300 flex items-center gap-1 cursor-pointer"
+                  className="type-meta font-semibold text-red-400 hover:text-red-300 flex items-center gap-1 cursor-pointer"
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <Trash2 className="w-3.5 h-3.5" />
                   Limpar
                 </button>
               )}
             </div>
 
             {stops.length === 0 ? (
-              <div className="rounded-xl bg-slate-800/60 border border-slate-800 px-3 py-3 text-xs text-slate-400 leading-relaxed">
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-4 type-meta text-slate-400">
                 Toque em <strong className="text-slate-200">+ Parada</strong>{' '}
                 nos cards para montar sua rota na ordem escolhida.
               </div>
             ) : (
               <div className="space-y-2">
-                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                   {stops.map((stop, index) => (
                     <div
                       key={stop.id}
-                      className="flex items-center gap-2 p-2 rounded-xl bg-slate-800/90 border border-slate-700/80"
+                      className="flex items-center gap-2 p-2 rounded-2xl bg-white/6 border border-white/10"
                     >
-                      <span className="w-6 h-6 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-full bg-emerald-500 text-white font-bold type-meta flex items-center justify-center shrink-0">
                         {index + 1}º
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-white truncate">
+                        <p className="type-meta font-semibold text-white truncate">
                           {stop.name}
                         </p>
-                        <p className="text-[11px] text-slate-400 truncate">
+                        <p className="type-meta text-slate-400 truncate">
                           {stop.route || stop.location}
                         </p>
                       </div>
@@ -329,7 +391,7 @@ export function LeftSidebar({
                           disabled={index === 0}
                           onClick={() => onMoveStop(index, 'up')}
                           aria-label={`Subir parada ${index + 1}`}
-                          className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-700 disabled:opacity-25 cursor-pointer"
+                          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
                         >
                           <ChevronUp className="w-3.5 h-3.5" />
                         </button>
@@ -338,7 +400,7 @@ export function LeftSidebar({
                           disabled={index === stops.length - 1}
                           onClick={() => onMoveStop(index, 'down')}
                           aria-label={`Descer parada ${index + 1}`}
-                          className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-700 disabled:opacity-25 cursor-pointer"
+                          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
                         >
                           <ChevronDown className="w-3.5 h-3.5" />
                         </button>
@@ -346,7 +408,7 @@ export function LeftSidebar({
                           type="button"
                           onClick={() => onRemoveStop(stop.id)}
                           aria-label={`Remover ${stop.name}`}
-                          className="p-1 rounded text-slate-400 hover:text-red-400 hover:bg-slate-700 cursor-pointer"
+                          className="p-1 rounded-lg text-slate-400 hover:text-red-400 hover:bg-white/10 cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -359,7 +421,7 @@ export function LeftSidebar({
                   href={multiMapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition"
+                  className="w-full h-10 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold type-meta flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 transition"
                 >
                   <Navigation className="w-4 h-4" />
                   <span>
@@ -373,12 +435,12 @@ export function LeftSidebar({
         </div>
 
         {/* Rodapé da Sidebar */}
-        <div className="p-3 border-t border-slate-800 space-y-1">
+        <div className="p-4 border-t border-white/10 space-y-2">
           {isAdmin && (
             <button
               type="button"
               onClick={onOpenBackup}
-              className="w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full h-10 px-4 rounded-2xl type-meta font-semibold text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-400/25 flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <HardDriveDownload className="w-4 h-4 text-blue-400" />
               <span>Backup de Dados</span>
@@ -387,15 +449,15 @@ export function LeftSidebar({
           <button
             type="button"
             onClick={onOpenLgpd}
-            className="w-full py-2 px-3 rounded-xl text-xs font-medium text-slate-400 hover:text-emerald-300 hover:bg-slate-800 flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full h-10 px-4 rounded-2xl type-meta font-medium text-slate-400 hover:text-emerald-300 hover:bg-white/8 flex items-center justify-center gap-2 transition cursor-pointer"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <span>Privacidade e LGPD</span>
           </button>
           <button
             type="button"
             onClick={onLogout}
-            className="w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-300 hover:text-red-300 hover:bg-slate-800 flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full h-10 px-4 rounded-2xl type-meta font-semibold text-slate-300 hover:text-red-300 hover:bg-white/8 flex items-center justify-center gap-2 transition cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Sair da conta</span>

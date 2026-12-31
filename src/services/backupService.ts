@@ -192,6 +192,7 @@ export async function restoreBackupJsonFile(
         salesperson: String(item.salesperson ?? ''),
         photos: Array.isArray(item.photos) ? item.photos : [],
         exchanges: Array.isArray(item.exchanges) ? item.exchanges : [],
+        bonus: String(item.bonus ?? ''),
       };
 
       const matched =

@@ -1,5 +1,5 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type { AuthSession, UserPermissions, UserRole } from '../types';
+import type { AuthSession, LoginLog, UserPermissions, UserRole } from '../types';
 import {
   hashPasswordLocal,
   normalizePermissions,
@@ -7,6 +7,69 @@ import {
 } from './userService';
 
 const SESSION_STORAGE_KEY = 'rotaclientes_session_v1';
+const LOCAL_LOGS_STORAGE_KEY = 'rotaclientes_login_logs_v1';
+
+interface SupabaseLoginLogRow {
+  id: string;
+  user_id: string | null;
+  username: string;
+  user_name: string | null;
+  role: string | null;
+  ip_address: string;
+  user_agent: string | null;
+  success: boolean;
+  failure_reason: string | null;
+  logged_at: string;
+}
+
+function appendLocalLoginLog(entry: Omit<LoginLog, 'id' | 'loggedAt'>): void {
+  try {
+    const raw = localStorage.getItem(LOCAL_LOGS_STORAGE_KEY);
+    const current = raw ? (JSON.parse(raw) as LoginLog[]) : [];
+    const next: LoginLog = {
+      ...entry,
+      id: `log-${Date.now()}`,
+      loggedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(
+      LOCAL_LOGS_STORAGE_KEY,
+      JSON.stringify([next, ...current].slice(0, 200)),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function listLoginLogs(limit = 150): Promise<LoginLog[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.rpc('list_login_logs_safe', {
+      p_limit: limit,
+    });
+    if (error) {
+      throw new Error(`Erro ao carregar logs de acesso: ${error.message}`);
+    }
+    return ((data ?? []) as SupabaseLoginLogRow[]).map((row) => ({
+      id: row.id,
+      userId: row.user_id,
+      username: row.username,
+      userName: row.user_name ?? '',
+      role: row.role ?? '',
+      ipAddress: row.ip_address || 'desconhecido',
+      userAgent: row.user_agent ?? '',
+      success: row.success,
+      failureReason: row.failure_reason ?? '',
+      loggedAt: row.logged_at,
+    }));
+  }
+
+  try {
+    const raw = localStorage.getItem(LOCAL_LOGS_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as LoginLog[]) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, limit) : [];
+  } catch {
+    return [];
+  }
+}
 
 interface SupabaseSafeUserRow {
   id: string;
@@ -45,7 +108,11 @@ export async function restoreSession(): Promise<AuthSession | null> {
         role: user.role,
         driverName: user.name,
         username: user.username,
-        permissions: normalizePermissions(user.role, user.permissions),
+        permissions: normalizePermissions(
+          user.role,
+          user.permissions,
+          user.username,
+        ),
       };
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(freshSession));
       return freshSession;
@@ -79,34 +146,42 @@ export async function signInWithCredentials(
   const cleanUser = username.trim().toLowerCase();
 
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.rpc('login_app_user', {
-      p_username: cleanUser,
-      p_password: password,
-    });
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
+    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 
-    if (error) {
-      throw new Error(`Erro ao conectar no servidor: ${error.message}`);
+    const response = await fetch(
+      `${supabaseUrl}/functions/v1/login-with-audit`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseAnonKey ?? '',
+        },
+        body: JSON.stringify({ username: cleanUser, password }),
+      },
+    );
+
+    const payload = (await response.json().catch(() => ({}))) as {
+      user?: SupabaseSafeUserRow;
+      error?: string;
+    };
+
+    if (!response.ok || !payload.user) {
+      throw new Error(payload.error || 'Login ou senha incorretos.');
     }
 
-    const matched = (Array.isArray(data) ? data[0] : data) as
-      | SupabaseSafeUserRow
-      | undefined;
-
-    if (!matched) {
-      throw new Error('Login ou senha incorretos.');
-    }
-
-    if (!matched.active) {
-      throw new Error('Este login está desativado. Contate o administrador.');
-    }
-
+    const matched = payload.user;
     const session: AuthSession = {
       mode: 'supabase',
       userId: matched.id,
       role: matched.role,
       driverName: matched.name,
       username: matched.username,
-      permissions: normalizePermissions(matched.role, matched.permissions),
+      permissions: normalizePermissions(
+        matched.role,
+        matched.permissions,
+        matched.username,
+      ),
     };
 
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
@@ -122,12 +197,43 @@ export async function signInWithCredentials(
   );
 
   if (!matched) {
+    appendLocalLoginLog({
+      userId: null,
+      username: cleanUser,
+      userName: '',
+      role: '',
+      ipAddress: 'local',
+      userAgent: navigator.userAgent,
+      success: false,
+      failureReason: 'Login ou senha incorretos',
+    });
     throw new Error('Login ou senha incorretos.');
   }
 
   if (!matched.active) {
+    appendLocalLoginLog({
+      userId: matched.id,
+      username: matched.username,
+      userName: matched.name,
+      role: matched.role,
+      ipAddress: 'local',
+      userAgent: navigator.userAgent,
+      success: false,
+      failureReason: 'Usuário desativado',
+    });
     throw new Error('Este login está desativado. Contate o administrador.');
   }
+
+  appendLocalLoginLog({
+    userId: matched.id,
+    username: matched.username,
+    userName: matched.name,
+    role: matched.role,
+    ipAddress: 'local',
+    userAgent: navigator.userAgent,
+    success: true,
+    failureReason: '',
+  });
 
   const session: AuthSession = {
     mode: 'local',

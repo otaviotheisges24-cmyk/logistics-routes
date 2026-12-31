@@ -13,6 +13,8 @@ import type { Client, DeliveryRoute } from '../types';
 interface RoutesTabProps {
   routes: DeliveryRoute[];
   clients: Client[];
+  canCreate: boolean;
+  canEdit: boolean;
   canDelete: boolean;
   onCreateRoute: (name: string) => Promise<void>;
   onUpdateRoute: (id: string, name: string) => Promise<void>;
@@ -23,6 +25,8 @@ interface RoutesTabProps {
 export function RoutesTab({
   routes,
   clients,
+  canCreate,
+  canEdit,
   canDelete,
   onCreateRoute,
   onUpdateRoute,
@@ -88,64 +92,59 @@ export function RoutesTab({
 
   return (
     <div className="space-y-4">
-      {/* Cabeçalho da Tela de Rotas */}
       <div>
-        <h2 className="text-base font-bold text-slate-900">
-          Cadastro de Rotas
-        </h2>
-        <p className="text-xs text-slate-500">
+        <h2 className="type-heading text-white">Cadastro de Rotas</h2>
+        <p className="type-meta text-slate-400">
           Cadastre as rotas para depois selecionar nos cadastros de clientes
         </p>
       </div>
 
-      {/* Formulário rápido para criar nova rota */}
-      <form
-        onSubmit={handleAddRoute}
-        className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 space-y-2.5"
-      >
-        <label
-          htmlFor="new-route-input"
-          className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
+      {canCreate && (
+        <form
+          onSubmit={handleAddRoute}
+          className="glass-card rounded-3xl p-4 space-y-2"
         >
-          Nova rota
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="new-route-input"
-            type="text"
-            value={newRouteName}
-            onChange={(e) => setNewRouteName(e.target.value)}
-            placeholder="Ex: Rota Centro, Zona Sul, Interior - Terça..."
-            className="flex-1 px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
-          />
-          <button
-            type="submit"
-            disabled={creating}
-            className="shrink-0 px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center gap-1.5 shadow-sm disabled:opacity-60 cursor-pointer transition"
+          <label
+            htmlFor="new-route-input"
+            className="block type-meta font-semibold uppercase tracking-wider text-slate-400"
           >
-            <Plus className="w-4 h-4" />
-            <span>{creating ? 'Salvando...' : 'Cadastrar'}</span>
-          </button>
-        </div>
-
-        {error && (
-          <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 font-medium">
-            {error}
+            Nova rota
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="new-route-input"
+              type="text"
+              value={newRouteName}
+              onChange={(e) => setNewRouteName(e.target.value)}
+              placeholder="Ex: Rota Centro, Zona Sul, Sexta..."
+              className="glass-input flex-1 h-12 px-4 rounded-2xl type-body transition"
+            />
+            <button
+              type="submit"
+              disabled={creating}
+              className="shrink-0 h-12 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-semibold type-body flex items-center gap-2 shadow-lg shadow-indigo-600/25 disabled:opacity-60 cursor-pointer transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{creating ? '...' : 'Cadastrar'}</span>
+            </button>
           </div>
-        )}
-      </form>
 
-      {/* Lista de Rotas */}
-      <div className="space-y-2.5">
+          {error && (
+            <div className="rounded-2xl bg-red-500/15 border border-red-400/30 px-4 py-2 type-meta text-red-200 font-medium">
+              {error}
+            </div>
+          )}
+        </form>
+      )}
+
+      <div className="space-y-4">
         {routes.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto">
+          <div className="glass-card rounded-3xl p-8 text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/25 text-indigo-400 flex items-center justify-center mx-auto">
               <Route className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-bold text-slate-800">
-              Nenhuma rota cadastrada
-            </h3>
-            <p className="text-sm text-slate-500">
+            <h3 className="type-heading text-white">Nenhuma rota cadastrada</h3>
+            <p className="type-body text-slate-400">
               Use o campo acima para cadastrar a primeira rota.
             </p>
           </div>
@@ -159,7 +158,7 @@ export function RoutesTab({
             return (
               <article
                 key={route.id}
-                className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 space-y-3"
+                className="glass-card rounded-3xl p-4 space-y-4"
               >
                 {isEditing ? (
                   <div className="flex items-center gap-2">
@@ -176,14 +175,14 @@ export function RoutesTab({
                           setEditingId(null);
                         }
                       }}
-                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-indigo-400 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="glass-input flex-1 h-10 px-4 rounded-2xl type-body"
                     />
                     <button
                       type="button"
                       disabled={savingEdit}
                       onClick={() => handleSaveEdit(route.id)}
                       aria-label="Salvar rota"
-                      className="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                      className="w-10 h-10 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center cursor-pointer"
                     >
                       <Check className="w-4 h-4" />
                     </button>
@@ -191,22 +190,22 @@ export function RoutesTab({
                       type="button"
                       onClick={() => setEditingId(null)}
                       aria-label="Cancelar"
-                      className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+                      className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/15 text-slate-300 flex items-center justify-center cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
                 ) : (
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0">
                         <Route className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-base font-bold text-slate-900 truncate">
+                        <h3 className="type-heading text-white truncate">
                           {route.name}
                         </h3>
-                        <p className="text-xs text-slate-500">
+                        <p className="type-meta text-slate-400">
                           {clientsInRoute}{' '}
                           {clientsInRoute === 1
                             ? 'cliente vinculado'
@@ -220,23 +219,25 @@ export function RoutesTab({
                         type="button"
                         onClick={() => onFilterByRoute(route.name)}
                         title="Ver clientes desta rota"
-                        className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
+                        className="h-8 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 type-meta font-semibold flex items-center gap-1 transition cursor-pointer"
                       >
                         <span>Ver</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingId(route.id);
-                          setEditingName(route.name);
-                          setError('');
-                        }}
-                        aria-label={`Editar ${route.name}`}
-                        className="p-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(route.id);
+                            setEditingName(route.name);
+                            setError('');
+                          }}
+                          aria-label={`Editar ${route.name}`}
+                          className="w-10 h-10 rounded-2xl text-slate-400 hover:text-indigo-300 hover:bg-white/10 flex items-center justify-center transition cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
                       {canDelete && (
                         <button
                           type="button"
@@ -246,7 +247,7 @@ export function RoutesTab({
                             )
                           }
                           aria-label={`Excluir ${route.name}`}
-                          className="p-2 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                          className="w-10 h-10 rounded-2xl text-slate-400 hover:text-red-300 hover:bg-red-500/15 flex items-center justify-center transition cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -256,15 +257,15 @@ export function RoutesTab({
                 )}
 
                 {canDelete && confirmDeleteId === route.id && (
-                  <div className="rounded-xl bg-red-50 border border-red-200 p-3 flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-red-800">
+                  <div className="rounded-2xl bg-red-500/15 border border-red-400/30 p-3 flex items-center justify-between gap-2">
+                    <span className="type-body font-medium text-red-100">
                       Excluir esta rota?
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 cursor-pointer"
+                        className="h-8 px-3 rounded-xl type-meta font-semibold text-slate-200 bg-white/10 cursor-pointer"
                       >
                         Cancelar
                       </button>
@@ -272,7 +273,7 @@ export function RoutesTab({
                         type="button"
                         disabled={deletingId === route.id}
                         onClick={() => handleConfirmDelete(route.id)}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+                        className="h-8 px-3 rounded-xl type-meta font-semibold text-white bg-red-600 hover:bg-red-500 disabled:opacity-60 cursor-pointer"
                       >
                         {deletingId === route.id ? 'Excluindo...' : 'Excluir'}
                       </button>

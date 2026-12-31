@@ -38,36 +38,33 @@ export function RouteBuilderBar({
 
   return (
     <>
-      {/* Barra fixa inferior mostrando a ordem exata da seleção */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-700/80 text-white shadow-2xl">
-        <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2.5">
+      {/* Barra inferior de vidro */}
+      <div className="fixed bottom-0 inset-x-0 z-40 glass-header border-t border-white/15 border-b-0 text-white shadow-2xl">
+        <div className="max-w-2xl mx-auto p-4 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setExpanded(true)}
-            className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+            className="flex items-center gap-2 min-w-0 text-left group cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0 shadow-md shadow-emerald-600/30">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-600 flex items-center justify-center shrink-0 shadow-lg shadow-emerald-600/30 ring-1 ring-white/20">
               <Route className="w-5 h-5 text-white" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold text-white">
-                  {stops.length}{' '}
-                  {stops.length === 1 ? 'parada' : 'paradas'} na ordem selecionada
-                </span>
-              </div>
-              <p className="text-xs text-emerald-300 group-hover:text-emerald-200 truncate">
+              <span className="type-body font-bold text-white block">
+                {stops.length} {stops.length === 1 ? 'parada' : 'paradas'} na ordem
+              </span>
+              <p className="type-meta text-emerald-300 group-hover:text-emerald-200 truncate">
                 {routeOrderSummary}
               </p>
             </div>
           </button>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setExpanded(true)}
               aria-label="Organizar paradas"
-              className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+              className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/12 text-slate-200 flex items-center justify-center transition cursor-pointer"
             >
               <ListOrdered className="w-4 h-4" />
             </button>
@@ -75,7 +72,7 @@ export function RouteBuilderBar({
               href={multiMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-semibold text-sm flex items-center gap-1.5 shadow-md shadow-emerald-600/25 transition"
+              className="h-10 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-semibold type-body flex items-center gap-2 shadow-lg shadow-emerald-600/25 transition"
             >
               <Navigation className="w-4 h-4" />
               <span>Abrir rota</span>
@@ -84,63 +81,61 @@ export function RouteBuilderBar({
         </div>
       </div>
 
-      {/* Modal / Drawer para ver e ajustar a ordem das paradas */}
+      {/* Modal de vidro para organizar a ordem das paradas */}
       {expanded && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setExpanded(false)}
         >
           <div
-            className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden"
+            className="glass-modal w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl max-h-[88dvh] flex flex-col overflow-hidden text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Topo */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+            <div className="flex items-center justify-between p-4 border-b border-white/10">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="type-heading text-white">
                   Ordem das Paradas ({stops.length}/{MAX_ROUTE_STOPS})
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Seguindo exatamente a ordem em que você selecionou (use as setas se quiser ajustar)
+                <p className="type-meta text-slate-400">
+                  Seguindo a ordem selecionada (use as setas para ajustar)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
                 aria-label="Fechar"
-                className="p-2 -mr-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="w-10 h-10 rounded-2xl text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Lista de Paradas na ordem selecionada */}
-            <div className="p-4 space-y-2.5 overflow-y-auto flex-1">
+            <div className="p-4 space-y-2 overflow-y-auto flex-1">
               {stops.map((stop, index) => (
                 <div
                   key={stop.id}
-                  className="flex items-center gap-3 p-3 rounded-2xl border border-slate-200 bg-slate-50"
+                  className="flex items-center gap-3 p-3 rounded-2xl border border-white/12 bg-white/6"
                 >
-                  <div className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold type-meta flex items-center justify-center shrink-0">
                     {index + 1}º
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-slate-900 truncate">
+                    <p className="type-body font-bold text-white truncate">
                       {stop.name}
                     </p>
-                    <p className="text-xs text-slate-500 truncate">
+                    <p className="type-meta text-slate-400 truncate">
                       {stop.location}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-0.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       disabled={index === 0}
                       onClick={() => onMoveStop(index, 'up')}
                       aria-label={`Subir parada ${index + 1}`}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200 disabled:opacity-30 cursor-pointer"
+                      className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
                     >
                       <ChevronUp className="w-4 h-4" />
                     </button>
@@ -149,7 +144,7 @@ export function RouteBuilderBar({
                       disabled={index === stops.length - 1}
                       onClick={() => onMoveStop(index, 'down')}
                       aria-label={`Descer parada ${index + 1}`}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200 disabled:opacity-30 cursor-pointer"
+                      className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
                     >
                       <ChevronDown className="w-4 h-4" />
                     </button>
@@ -157,7 +152,7 @@ export function RouteBuilderBar({
                       type="button"
                       onClick={() => onRemoveStop(stop.id)}
                       aria-label={`Remover ${stop.name} da rota`}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                      className="p-1.5 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/15 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -166,15 +161,14 @@ export function RouteBuilderBar({
               ))}
             </div>
 
-            {/* Rodapé com ações */}
-            <div className="p-4 border-t border-slate-100 space-y-2.5 bg-white">
+            <div className="p-4 border-t border-white/10 space-y-2">
               <a
                 href={multiMapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-base shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition"
+                className="w-full h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold type-body shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition"
               >
-                <Navigation className="w-5 h-5" />
+                <Navigation className="w-4 h-4" />
                 <span>
                   Iniciar rota no Google Maps ({stops.length}{' '}
                   {stops.length === 1 ? 'parada' : 'paradas'})
@@ -187,7 +181,7 @@ export function RouteBuilderBar({
                   onClearStops();
                   setExpanded(false);
                 }}
-                className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full h-10 px-4 rounded-2xl type-meta font-semibold text-red-300 hover:bg-red-500/15 flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>Limpar todas as paradas</span>

@@ -14,6 +14,7 @@ import {
   PlusCircle,
   CheckCircle2,
   ArrowLeftRight,
+  Gift,
 } from 'lucide-react';
 import type { Client } from '../types';
 import {
@@ -25,6 +26,7 @@ import {
 
 interface ClientCardProps {
   client: Client;
+  canEdit?: boolean;
   canDelete?: boolean;
   stopOrder?: number | null;
   onToggleStop: (client: Client) => void;
@@ -34,6 +36,7 @@ interface ClientCardProps {
 
 export function ClientCard({
   client,
+  canEdit = true,
   canDelete = true,
   stopOrder = null,
   onToggleStop,
@@ -63,39 +66,37 @@ export function ClientCard({
 
   return (
     <article
-      className={`bg-white rounded-2xl border shadow-sm p-4 space-y-3 transition ${
-        isInRoute
-          ? 'border-emerald-400 ring-2 ring-emerald-500/20'
-          : 'border-slate-200/90'
+      className={`rounded-3xl p-4 space-y-4 transition ${
+        isInRoute ? 'glass-card-active' : 'glass-card'
       }`}
     >
-      {/* Cabeçalho do Card */}
+      {/* Hierarquia Nível 1 do Card: Nome em destaque + Ações secundárias discretas */}
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold text-slate-900 leading-snug break-words">
-            {client.name}
-          </h2>
-          <div className="flex items-start gap-1.5 mt-1 text-sm text-slate-600">
+        <div className="min-w-0 space-y-1">
+          <h2 className="type-heading text-white break-words">{client.name}</h2>
+          <div className="flex items-start gap-2 type-body text-slate-300">
             <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
             <span className="break-words line-clamp-2">{client.location}</span>
           </div>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => onEdit(client)}
-            aria-label={`Editar ${client.name}`}
-            className="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(client)}
+              aria-label={`Editar ${client.name}`}
+              className="w-10 h-10 rounded-2xl text-slate-400 hover:text-blue-300 hover:bg-white/10 flex items-center justify-center transition cursor-pointer"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+          )}
           {canDelete && (
             <button
               type="button"
               onClick={() => setConfirmDelete((prev) => !prev)}
               aria-label={`Excluir ${client.name}`}
-              className="p-2 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+              className="w-10 h-10 rounded-2xl text-slate-400 hover:text-red-300 hover:bg-red-500/15 flex items-center justify-center transition cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -103,29 +104,29 @@ export function ClientCard({
         </div>
       </div>
 
-      {/* Tags: GPS, Rota, Motorista, Vendedor */}
+      {/* Hierarquia Nível 3: Metadados (Rota, Motorista, Vendedor, GPS) */}
       {(hasGps || hasMetadata) && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {client.route && (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 py-1 rounded-full">
+            <span className="inline-flex items-center gap-1 type-meta font-semibold text-indigo-200 bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-1 rounded-full">
               <Route className="w-3.5 h-3.5 shrink-0" />
               <span>{client.route}</span>
             </span>
           )}
           {client.driver && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-800 bg-sky-50 border border-sky-200/80 px-2.5 py-1 rounded-full">
+            <span className="inline-flex items-center gap-1 type-meta font-medium text-sky-200 bg-sky-500/20 border border-sky-400/30 px-2.5 py-1 rounded-full">
               <Truck className="w-3.5 h-3.5 shrink-0" />
               <span>Mot: {client.driver}</span>
             </span>
           )}
           {client.salesperson && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-800 bg-violet-50 border border-violet-200/80 px-2.5 py-1 rounded-full">
+            <span className="inline-flex items-center gap-1 type-meta font-medium text-violet-200 bg-violet-500/20 border border-violet-400/30 px-2.5 py-1 rounded-full">
               <Briefcase className="w-3.5 h-3.5 shrink-0" />
               <span>Vend: {client.salesperson}</span>
             </span>
           )}
           {hasGps && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-full">
+            <span className="inline-flex items-center gap-1 type-meta font-medium text-emerald-200 bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-1 rounded-full">
               <LocateFixed className="w-3.5 h-3.5 shrink-0" />
               <span>GPS exato</span>
             </span>
@@ -135,21 +136,21 @@ export function ClientCard({
 
       {/* Produtos de Troca */}
       {client.exchanges.length > 0 && (
-        <div className="rounded-xl bg-orange-50/90 border border-orange-200/80 px-3 py-2.5 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-orange-800">
-            <ArrowLeftRight className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+        <div className="rounded-2xl bg-orange-500/12 border border-orange-400/30 p-3 space-y-2">
+          <div className="flex items-center gap-2 type-meta font-semibold text-orange-200">
+            <ArrowLeftRight className="w-3.5 h-3.5 text-orange-400 shrink-0" />
             <span>
               Produtos de troca ({client.exchanges.length}{' '}
               {client.exchanges.length === 1 ? 'item' : 'itens'})
             </span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {client.exchanges.map((item) => (
               <span
                 key={item.id}
-                className="inline-flex items-center gap-1 text-xs font-medium bg-white text-slate-800 border border-orange-200/80 px-2 py-0.5 rounded-lg"
+                className="inline-flex items-center gap-1 type-meta font-medium bg-white/10 text-slate-100 border border-white/15 px-2.5 py-1 rounded-xl"
               >
-                <strong className="text-orange-700">{item.quantity}x</strong>
+                <strong className="text-orange-300">{item.quantity}x</strong>
                 <span>{item.product}</span>
               </span>
             ))}
@@ -157,27 +158,36 @@ export function ClientCard({
         </div>
       )}
 
+      {/* Bonificação */}
+      {client.bonus && (
+        <div className="flex items-center gap-2 rounded-2xl bg-amber-500/15 border border-amber-400/35 px-3 py-2.5 type-body text-amber-100">
+          <Gift className="w-4 h-4 text-amber-400 shrink-0" />
+          <span className="break-words">
+            <strong className="text-amber-300">Bonificação:</strong>{' '}
+            {client.bonus}
+          </span>
+        </div>
+      )}
+
       {/* Observação */}
       {client.notes && (
-        <div className="flex items-start gap-2 rounded-xl bg-amber-50/90 border border-amber-200/70 px-3 py-2.5 text-sm text-amber-950">
-          <FileText className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <p className="leading-snug whitespace-pre-line break-words">
-            {client.notes}
-          </p>
+        <div className="flex items-start gap-2 rounded-2xl bg-amber-500/12 border border-amber-400/25 p-3 type-body text-amber-100">
+          <FileText className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <p className="whitespace-pre-line break-words">{client.notes}</p>
         </div>
       )}
 
       {/* Confirmação de exclusão */}
       {canDelete && confirmDelete && (
-        <div className="rounded-xl bg-red-50 border border-red-200 p-3 flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-red-800">
+        <div className="rounded-2xl bg-red-500/15 border border-red-400/35 p-3 flex items-center justify-between gap-2">
+          <span className="type-body font-medium text-red-100">
             Excluir este cliente?
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setConfirmDelete(false)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 cursor-pointer"
+              className="h-8 px-3 rounded-xl type-meta font-semibold text-slate-200 bg-white/10 hover:bg-white/15 cursor-pointer"
             >
               Cancelar
             </button>
@@ -185,7 +195,7 @@ export function ClientCard({
               type="button"
               disabled={deleting}
               onClick={handleConfirmDelete}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+              className="h-8 px-3 rounded-xl type-meta font-semibold text-white bg-red-600 hover:bg-red-500 disabled:opacity-60 cursor-pointer"
             >
               {deleting ? 'Excluindo...' : 'Excluir'}
             </button>
@@ -193,13 +203,13 @@ export function ClientCard({
         </div>
       )}
 
-      {/* Botões Principais: Google Maps + Waze + Adicionar Parada */}
+      {/* Hierarquia Nível 2: Ações Primárias de Navegação (grade 8pt: h-12, gap-2) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <a
           href={mapsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="py-3.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-blue-600/20 flex items-center justify-center gap-2 transition"
+          className="h-12 px-3 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.98] text-white font-semibold type-body shadow-lg shadow-blue-600/25 ring-1 ring-white/15 flex items-center justify-center gap-2 transition"
         >
           <Navigation className="w-4 h-4 shrink-0" />
           <span className="truncate">Google Maps</span>
@@ -209,7 +219,7 @@ export function ClientCard({
           href={wazeUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="py-3.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-sky-500/25 flex items-center justify-center gap-2 transition"
+          className="h-12 px-3 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 active:scale-[0.98] text-white font-semibold type-body shadow-lg shadow-sky-500/25 ring-1 ring-white/15 flex items-center justify-center gap-2 transition"
         >
           <Navigation className="w-4 h-4 shrink-0" />
           <span className="truncate">Waze</span>
@@ -223,10 +233,10 @@ export function ClientCard({
               ? 'Remover esta parada da rota'
               : 'Adicionar como parada na rota de entregas'
           }
-          className={`col-span-2 sm:col-span-1 py-3.5 px-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-1.5 border transition active:scale-[0.98] cursor-pointer ${
+          className={`col-span-2 sm:col-span-1 h-12 px-3 rounded-2xl font-semibold type-body flex items-center justify-center gap-2 border transition active:scale-[0.98] cursor-pointer ${
             isInRoute
-              ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-sm shadow-emerald-600/20'
-              : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900'
+              ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-400/50 shadow-lg shadow-emerald-600/25'
+              : 'bg-white/8 hover:bg-white/15 text-slate-100 border-white/15'
           }`}
         >
           {isInRoute ? (
@@ -243,23 +253,23 @@ export function ClientCard({
         </button>
       </div>
 
-      {/* Ações rápidas de telefone (se cadastrado) */}
+      {/* Ações secundárias de telefone */}
       {hasPhone && (
-        <div className="grid grid-cols-2 gap-2 pt-0.5">
+        <div className="grid grid-cols-2 gap-2">
           <a
             href={buildPhoneCallUrl(client.phone)}
-            className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-medium text-sm flex items-center justify-center gap-1.5 transition"
+            className="h-10 px-3 rounded-2xl bg-white/6 hover:bg-white/12 border border-white/10 text-slate-200 font-medium type-meta flex items-center justify-center gap-2 transition"
           >
-            <Phone className="w-4 h-4 text-slate-600" />
+            <Phone className="w-3.5 h-3.5 text-slate-400" />
             <span className="truncate">{client.phone}</span>
           </a>
           <a
             href={buildWhatsAppUrl(client.phone, client.name)}
             target="_blank"
             rel="noopener noreferrer"
-            className="py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium text-sm flex items-center justify-center gap-1.5 border border-emerald-200/70 transition"
+            className="h-10 px-3 rounded-2xl bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-200 font-medium type-meta flex items-center justify-center gap-2 border border-emerald-400/25 transition"
           >
-            <MessageCircle className="w-4 h-4 text-emerald-600" />
+            <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
             <span>WhatsApp</span>
           </a>
         </div>

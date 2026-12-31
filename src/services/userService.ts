@@ -19,19 +19,127 @@ interface StoredLocalUser extends AppUser {
   passwordHash: string;
 }
 
+export const ALL_PERMISSIONS_TRUE: UserPermissions = {
+  canCreateClient: true,
+  canEditClient: true,
+  canDeleteClient: true,
+  canAddBonus: true,
+  canAccessRoutes: true,
+  canCreateRoute: true,
+  canEditRoute: true,
+  canDeleteRoute: true,
+  canAccessDrivers: true,
+  canCreateDriver: true,
+  canEditDriver: true,
+  canDeleteDriver: true,
+  canAccessUsers: true,
+  canCreateUser: true,
+  canEditUser: true,
+  canDeleteUser: true,
+};
+
+export const DEFAULT_NON_ADMIN_PERMISSIONS: UserPermissions = {
+  canCreateClient: true,
+  canEditClient: true,
+  canDeleteClient: false,
+  canAddBonus: false,
+  canAccessRoutes: false,
+  canCreateRoute: false,
+  canEditRoute: false,
+  canDeleteRoute: false,
+  canAccessDrivers: false,
+  canCreateDriver: false,
+  canEditDriver: false,
+  canDeleteDriver: false,
+  canAccessUsers: false,
+  canCreateUser: false,
+  canEditUser: false,
+  canDeleteUser: false,
+};
+
 export function normalizePermissions(
   role: UserRole,
   raw?: Partial<UserPermissions> | null,
+  username?: string,
 ): UserPermissions {
-  if (role === 'admin') {
-    return {
-      canAccessRoutes: true,
-      canAccessDrivers: true,
-    };
+  // O usuário 'admin' principal sempre mantém acesso total para nunca perder controle
+  if (username && username.trim().toLowerCase() === 'admin') {
+    return { ...ALL_PERMISSIONS_TRUE };
   }
+
+  // Se for admin sem permissões explícitas gravadas ainda, libera tudo por padrão
+  if (role === 'admin' && (!raw || Object.keys(raw).length === 0)) {
+    return { ...ALL_PERMISSIONS_TRUE };
+  }
+
+  const base =
+    role === 'admin' ? ALL_PERMISSIONS_TRUE : DEFAULT_NON_ADMIN_PERMISSIONS;
+
   return {
-    canAccessRoutes: Boolean(raw?.canAccessRoutes),
-    canAccessDrivers: Boolean(raw?.canAccessDrivers),
+    canCreateClient:
+      raw?.canCreateClient !== undefined
+        ? Boolean(raw.canCreateClient)
+        : base.canCreateClient,
+    canEditClient:
+      raw?.canEditClient !== undefined
+        ? Boolean(raw.canEditClient)
+        : base.canEditClient,
+    canDeleteClient:
+      raw?.canDeleteClient !== undefined
+        ? Boolean(raw.canDeleteClient)
+        : base.canDeleteClient,
+    canAddBonus:
+      raw?.canAddBonus !== undefined
+        ? Boolean(raw.canAddBonus)
+        : base.canAddBonus,
+    canAccessRoutes:
+      raw?.canAccessRoutes !== undefined
+        ? Boolean(raw.canAccessRoutes)
+        : base.canAccessRoutes,
+    canCreateRoute:
+      raw?.canCreateRoute !== undefined
+        ? Boolean(raw.canCreateRoute)
+        : base.canCreateRoute,
+    canEditRoute:
+      raw?.canEditRoute !== undefined
+        ? Boolean(raw.canEditRoute)
+        : base.canEditRoute,
+    canDeleteRoute:
+      raw?.canDeleteRoute !== undefined
+        ? Boolean(raw.canDeleteRoute)
+        : base.canDeleteRoute,
+    canAccessDrivers:
+      raw?.canAccessDrivers !== undefined
+        ? Boolean(raw.canAccessDrivers)
+        : base.canAccessDrivers,
+    canCreateDriver:
+      raw?.canCreateDriver !== undefined
+        ? Boolean(raw.canCreateDriver)
+        : base.canCreateDriver,
+    canEditDriver:
+      raw?.canEditDriver !== undefined
+        ? Boolean(raw.canEditDriver)
+        : base.canEditDriver,
+    canDeleteDriver:
+      raw?.canDeleteDriver !== undefined
+        ? Boolean(raw.canDeleteDriver)
+        : base.canDeleteDriver,
+    canAccessUsers:
+      raw?.canAccessUsers !== undefined
+        ? Boolean(raw.canAccessUsers)
+        : base.canAccessUsers,
+    canCreateUser:
+      raw?.canCreateUser !== undefined
+        ? Boolean(raw.canCreateUser)
+        : base.canCreateUser,
+    canEditUser:
+      raw?.canEditUser !== undefined
+        ? Boolean(raw.canEditUser)
+        : base.canEditUser,
+    canDeleteUser:
+      raw?.canDeleteUser !== undefined
+        ? Boolean(raw.canDeleteUser)
+        : base.canDeleteUser,
   };
 }
 
@@ -55,7 +163,7 @@ function mapRowToSafeUser(row: SupabaseSafeUserRow): AppUser {
     phone: row.phone ?? '',
     role: row.role,
     active: row.active,
-    permissions: normalizePermissions(row.role, row.permissions),
+    permissions: normalizePermissions(row.role, row.permissions, row.username),
     createdAt: row.created_at,
   };
 }
@@ -69,7 +177,7 @@ function stripLocalHash(user: StoredLocalUser): AppUser {
     phone: user.phone ?? '',
     role: user.role,
     active: user.active,
-    permissions: normalizePermissions(user.role, user.permissions),
+    permissions: normalizePermissions(user.role, user.permissions, user.username),
     createdAt: user.createdAt,
   };
 }
@@ -94,7 +202,7 @@ async function getDefaultLocalUsers(): Promise<StoredLocalUser[]> {
       passwordHash: adminHash,
       role: 'admin',
       active: true,
-      permissions: { canAccessRoutes: true, canAccessDrivers: true },
+      permissions: { ...ALL_PERMISSIONS_TRUE },
       createdAt: now,
     },
     {
@@ -106,7 +214,7 @@ async function getDefaultLocalUsers(): Promise<StoredLocalUser[]> {
       passwordHash: driverHash,
       role: 'driver',
       active: true,
-      permissions: { canAccessRoutes: false, canAccessDrivers: false },
+      permissions: { ...DEFAULT_NON_ADMIN_PERMISSIONS },
       createdAt: now,
     },
     {
@@ -118,7 +226,7 @@ async function getDefaultLocalUsers(): Promise<StoredLocalUser[]> {
       passwordHash: salesHash,
       role: 'salesperson',
       active: true,
-      permissions: { canAccessRoutes: false, canAccessDrivers: false },
+      permissions: { ...DEFAULT_NON_ADMIN_PERMISSIONS },
       createdAt: now,
     },
   ];
@@ -173,7 +281,11 @@ export async function createUserRecord(input: AppUserInput): Promise<AppUser> {
   const cleanEmail = input.email.trim().toLowerCase();
   const cleanPhone = input.phone.trim();
   const cleanPassword = (input.password ?? '').trim();
-  const cleanPermissions = normalizePermissions(input.role, input.permissions);
+  const cleanPermissions = normalizePermissions(
+    input.role,
+    input.permissions,
+    cleanUsername,
+  );
 
   if (!cleanName) throw new Error('Informe o nome do usuário.');
   if (!cleanUsername) throw new Error('Informe o login do usuário.');
@@ -239,7 +351,11 @@ export async function updateUserRecord(
   const cleanEmail = input.email.trim().toLowerCase();
   const cleanPhone = input.phone.trim();
   const cleanPassword = (input.password ?? '').trim();
-  const cleanPermissions = normalizePermissions(input.role, input.permissions);
+  const cleanPermissions = normalizePermissions(
+    input.role,
+    input.permissions,
+    cleanUsername,
+  );
 
   if (!cleanName) throw new Error('Informe o nome do usuário.');
   if (!cleanUsername) throw new Error('Informe o login do usuário.');

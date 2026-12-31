@@ -15,6 +15,7 @@ import {
   Trash2,
   ArrowLeftRight,
   Plus,
+  Gift,
 } from 'lucide-react';
 import type { Client, ClientInput, ExchangeItem, UserRole } from '../types';
 import {
@@ -36,6 +37,7 @@ interface ClientFormModalProps {
   routeSuggestions: string[];
   salespersonSuggestions: string[];
   canManageRoutes?: boolean;
+  canAddBonus?: boolean;
   onOpenManageRoutes: () => void;
   onOpenPhoto: (photos: string[], index: number, clientName: string) => void;
   onClose: () => void;
@@ -52,6 +54,7 @@ export function ClientFormModal({
   routeSuggestions,
   salespersonSuggestions,
   canManageRoutes = false,
+  canAddBonus = false,
   onOpenManageRoutes,
   onOpenPhoto,
   onClose,
@@ -70,6 +73,7 @@ export function ClientFormModal({
   const [exchanges, setExchanges] = useState<ExchangeItem[]>([]);
   const [exchangeProduct, setExchangeProduct] = useState('');
   const [exchangeQty, setExchangeQty] = useState('1');
+  const [bonus, setBonus] = useState('');
 
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState('');
@@ -97,6 +101,7 @@ export function ClientFormModal({
       setRoute(editingClient.route);
       setSalesperson(editingClient.salesperson);
       setExchanges(editingClient.exchanges ?? []);
+      setBonus(editingClient.bonus ?? '');
       setPhotos([]);
       setPhotosLoaded(false);
       setPhotosFetching(true);
@@ -132,6 +137,7 @@ export function ClientFormModal({
       setPhotosLoaded(true);
       setPhotosFetching(false);
       setExchanges([]);
+      setBonus('');
     }
     setExchangeProduct('');
     setExchangeQty('1');
@@ -290,6 +296,7 @@ export function ClientFormModal({
           salesperson: salesperson.trim(),
           photos: photosLoaded ? photos.slice(0, MAX_PHOTOS) : undefined,
           exchanges: finalExchanges,
+          bonus: canAddBonus ? bonus.trim().toUpperCase() : (editingClient?.bonus ?? ''),
         },
         editingClient?.id,
       );
@@ -749,6 +756,30 @@ export function ClientFormModal({
               </div>
             )}
           </div>
+
+          {/* Bonificação (somente se tiver permissão canAddBonus) */}
+          {canAddBonus && (
+            <div>
+              <label
+                htmlFor="client-bonus"
+                className="block text-sm font-semibold text-slate-700 mb-1.5"
+              >
+                Bonificação{' '}
+                <span className="text-slate-400 font-normal">(opcional)</span>
+              </label>
+              <div className="relative">
+                <Gift className="w-5 h-5 text-amber-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="client-bonus"
+                  type="text"
+                  value={bonus}
+                  onChange={(e) => setBonus(e.target.value.toUpperCase())}
+                  placeholder="EX: 1X FARDO CERVEJA, 2X REFRIGERANTE"
+                  className="w-full pl-11 pr-4 py-3 rounded-xl border border-amber-200 bg-amber-50/50 text-slate-900 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Observação (opcional) */}
           <div>

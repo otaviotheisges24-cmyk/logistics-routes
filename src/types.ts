@@ -17,6 +17,7 @@ export interface Client {
   salesperson: string;
   photos: string[];
   exchanges: ExchangeItem[];
+  bonus: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -33,6 +34,7 @@ export interface ClientInput {
   salesperson: string;
   photos?: string[];
   exchanges: ExchangeItem[];
+  bonus: string;
 }
 
 export interface DeliveryRoute {
@@ -52,8 +54,26 @@ export type StorageMode = 'supabase' | 'local';
 export type UserRole = 'admin' | 'driver' | 'salesperson';
 
 export interface UserPermissions {
+  // Clientes e Bonificação
+  canCreateClient: boolean;
+  canEditClient: boolean;
+  canDeleteClient: boolean;
+  canAddBonus: boolean;
+  // Rotas
   canAccessRoutes: boolean;
+  canCreateRoute: boolean;
+  canEditRoute: boolean;
+  canDeleteRoute: boolean;
+  // Motoristas
   canAccessDrivers: boolean;
+  canCreateDriver: boolean;
+  canEditDriver: boolean;
+  canDeleteDriver: boolean;
+  // Usuários
+  canAccessUsers: boolean;
+  canCreateUser: boolean;
+  canEditUser: boolean;
+  canDeleteUser: boolean;
 }
 
 export interface AppUser {
@@ -87,4 +107,29 @@ export interface AuthSession {
   username: string;
   permissions: UserPermissions;
   email?: string;
+}
+
+export interface LoginLog {
+  id: string;
+  userId: string | null;
+  username: string;
+  userName: string;
+  role: string;
+  ipAddress: string;
+  userAgent: string;
+  success: boolean;
+  failureReason: string;
+  loggedAt: string;
+}
+
+export interface ExchangeHistoryRecord {
+  id: string;
+  clientId: string | null;
+  clientName: string;
+  route: string;
+  driver: string;
+  product: string;
+  quantity: number;
+  completedBy: string;
+  completedAt: string;
 }
