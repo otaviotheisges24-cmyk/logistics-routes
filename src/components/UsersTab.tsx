@@ -546,11 +546,11 @@ export function UsersTab({
       {/* Modal de Criar / Editar Usuário com Aba de Dados e Aba de Permissões */}
       {isFormOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-3 pb-20 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92dvh] flex flex-col overflow-hidden">
+          <div className="bg-white w-full sm:max-w-md rounded-3xl shadow-2xl max-h-[84dvh] flex flex-col overflow-hidden">
             {/* Topo */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900">
@@ -955,28 +955,30 @@ export function UsersTab({
                 </div>
               )}
 
-              <div className="flex gap-2.5 pt-2">
-                {editingUser && (
+              <div className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
+                <div className="flex gap-2 sm:contents">
+                  {editingUser && (
+                    <button
+                      type="button"
+                      onClick={() => openReplicateModal(editingUser)}
+                      className="flex-1 sm:flex-none py-3 px-3.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold text-sm hover:bg-indigo-100 flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Copy className="w-4 h-4" />
+                      <span>Replicar</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => openReplicateModal(editingUser)}
-                    className="py-3.5 px-3.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold text-sm hover:bg-indigo-100 flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    onClick={() => setIsFormOpen(false)}
+                    className="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm sm:text-base hover:bg-slate-50 transition cursor-pointer"
                   >
-                    <Copy className="w-4 h-4" />
-                    <span>Replicar</span>
+                    Cancelar
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setIsFormOpen(false)}
-                  className="flex-1 py-3.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold text-base hover:bg-slate-50 transition cursor-pointer"
-                >
-                  Cancelar
-                </button>
+                </div>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-[2] py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base shadow-md shadow-blue-600/20 disabled:opacity-60 transition cursor-pointer"
+                  className="w-full sm:flex-[2] py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base shadow-md shadow-blue-600/20 disabled:opacity-60 transition cursor-pointer"
                 >
                   {saving
                     ? 'Salvando...'

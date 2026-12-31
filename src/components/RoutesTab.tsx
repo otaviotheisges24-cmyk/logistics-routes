@@ -110,19 +110,19 @@ export function RoutesTab({
           >
             Nova rota
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               id="new-route-input"
               type="text"
               value={newRouteName}
               onChange={(e) => setNewRouteName(e.target.value)}
               placeholder="Ex: Rota Centro, Zona Sul, Sexta..."
-              className="glass-input flex-1 h-12 px-4 rounded-2xl type-body transition"
+              className="glass-input w-full sm:flex-1 min-w-0 h-12 px-4 rounded-2xl type-body transition"
             />
             <button
               type="submit"
               disabled={creating}
-              className="shrink-0 h-12 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-semibold type-body flex items-center gap-2 shadow-lg shadow-indigo-600/25 disabled:opacity-60 cursor-pointer transition"
+              className="w-full sm:w-auto shrink-0 h-12 px-5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-semibold type-body flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/25 disabled:opacity-60 cursor-pointer transition"
             >
               <Plus className="w-4 h-4" />
               <span>{creating ? '...' : 'Cadastrar'}</span>
@@ -175,7 +175,7 @@ export function RoutesTab({
                           setEditingId(null);
                         }
                       }}
-                      className="glass-input flex-1 h-10 px-4 rounded-2xl type-body"
+                      className="glass-input flex-1 min-w-0 h-10 px-4 rounded-2xl type-body"
                     />
                     <button
                       type="button"

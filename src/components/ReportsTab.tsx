@@ -486,13 +486,13 @@ export function ReportsTab({ clients, users, routeOptions }: ReportsTabProps) {
       {/* POP-UP MODAL DO RELATÓRIO SELECIONADO */}
       {activeModal && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 pb-20 sm:p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="glass-modal w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90dvh] flex flex-col overflow-hidden text-white"
+            className="glass-modal w-full sm:max-w-lg rounded-3xl max-h-[82dvh] flex flex-col overflow-hidden text-white"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Topo do Pop-up */}

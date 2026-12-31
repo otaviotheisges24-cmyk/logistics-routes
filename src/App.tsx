@@ -595,7 +595,7 @@ export function App() {
 
       {/* Área Principal (grade de 8 pontos + vidro) */}
       <div
-        className={`relative z-10 min-h-dvh transition-[padding] duration-200 ease-out ${
+        className={`relative min-h-dvh transition-[padding] duration-200 ease-out ${
           sidebarOpen ? 'lg:pl-80' : 'lg:pl-0'
         } ${showBottomRouteBar ? 'pb-52 lg:pb-40' : 'pb-36 lg:pb-24'}`}
       >
